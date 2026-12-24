@@ -4526,10 +4526,63 @@
     "brand": "VKB",
     "side": "left",
     "kind": "stick",
-    "imageKey": null,
+    "imageKey": "vkb_gunfighter_scg_l",
     "product": "",
     "productRegex": "VKB.*Gunfighter|Gunfighter.*SCG|GF.*SCG",
-    "pins": [],
+    "pins": [
+      {
+        "id": "a4",
+        "label": "A4 Top Hat",
+        "x": 41,
+        "y": 15
+      },
+      {
+        "id": "a1",
+        "label": "A1 Mini-Stick",
+        "x": 62,
+        "y": 18
+      },
+      {
+        "id": "a3",
+        "label": "A3 Mid Hat",
+        "x": 56,
+        "y": 26
+      },
+      {
+        "id": "a2_red",
+        "groupId": "face",
+        "ctrl": "button3",
+        "label": "A2 Red Button",
+        "x": 68,
+        "y": 31
+      },
+      {
+        "id": "b1_idx",
+        "groupId": "face",
+        "ctrl": "button4",
+        "label": "B1 Index Button",
+        "x": 13,
+        "y": 33
+      },
+      {
+        "id": "rapid",
+        "label": "Rapid-Fire Trigger",
+        "x": 27,
+        "y": 44
+      },
+      {
+        "id": "trig",
+        "label": "Main 2-Stage Trigger",
+        "x": 36,
+        "y": 49
+      },
+      {
+        "id": "c1",
+        "label": "C1 Thumb Hat",
+        "x": 82,
+        "y": 50
+      }
+    ],
     "axes": [
       {
         "ctrl": "x",
@@ -4763,7 +4816,8 @@
           }
         ]
       }
-    ]
+    ],
+    "mirrorPins": false
   },
   "tm_warthog_stick": {
     "id": "tm_warthog_stick",
@@ -4772,10 +4826,65 @@
     "brand": "Thrustmaster",
     "side": "right",
     "kind": "stick",
-    "imageKey": null,
+    "imageKey": "tm_warthog_stick",
     "product": "Joystick - HOTAS Warthog {0402044F-0000-0000-0000-504944564944}",
     "productRegex": "HOTAS\\s*Warthog|Warthog.*Stick",
-    "pins": [],
+    "pins": [
+      {
+        "id": "wpn_rel",
+        "groupId": "grip_btns",
+        "ctrl": "button2",
+        "label": "Weapon Release",
+        "x": 36,
+        "y": 7
+      },
+      {
+        "id": "trim",
+        "label": "Trim / POV Hat",
+        "x": 53,
+        "y": 6
+      },
+      {
+        "id": "tms",
+        "label": "TMS Hat",
+        "x": 40,
+        "y": 16
+      },
+      {
+        "id": "dms",
+        "label": "DMS Hat",
+        "x": 58,
+        "y": 17
+      },
+      {
+        "id": "trig",
+        "label": "Main 2-Stage Trigger",
+        "x": 34,
+        "y": 31
+      },
+      {
+        "id": "cms",
+        "label": "CMS Hat",
+        "x": 36,
+        "y": 35
+      },
+      {
+        "id": "paddle",
+        "groupId": "grip_btns",
+        "ctrl": "button4",
+        "label": "Paddle Lever",
+        "x": 31,
+        "y": 65
+      },
+      {
+        "id": "pinky_nws",
+        "groupId": "grip_btns",
+        "ctrl": "button3",
+        "label": "Pinky / NWS",
+        "x": 41,
+        "y": 66
+      }
+    ],
     "axes": [
       {
         "ctrl": "x",
@@ -4968,7 +5077,8 @@
           }
         ]
       }
-    ]
+    ],
+    "mirrorPins": false
   },
   "vkb_trudder_mk5": {
     "id": "vkb_trudder_mk5",
@@ -4977,7 +5087,7 @@
     "brand": "VKB",
     "side": "pedals",
     "kind": "pedals",
-    "imageKey": null,
+    "imageKey": "vkb_trudder_mk5",
     "product": "",
     "productRegex": "T-?Rudder|VKB.*Rudder",
     "pins": [],
@@ -4990,6 +5100,7 @@
       }
     ],
     "outerGroups": [],
-    "innerGroups": []
+    "innerGroups": [],
+    "mirrorPins": false
   }
 }

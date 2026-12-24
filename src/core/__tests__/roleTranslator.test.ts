@@ -196,9 +196,32 @@ describe('Hardware definitions and cross-hardware translator', () => {
     expect(DEVICES.vkb_gunfighter_scg_l.product).toBe('');
     expect(DEVICES.vkb_trudder_mk5.product).toBe('');
     expect(DEVICES.tm_warthog_stick.product).toContain('{0402044F-0000-0000-0000-504944564944}');
-    expect(DEVICES.vkb_gunfighter_scg_l.imageKey).toBeNull();
-    expect(DEVICES.tm_warthog_stick.imageKey).toBeNull();
-    expect(DEVICES.vkb_trudder_mk5.imageKey).toBeNull();
+    expect(DEVICES.vkb_gunfighter_scg_l.imageKey).toBe('vkb_gunfighter_scg_l');
+    expect(DEVICES.tm_warthog_stick.imageKey).toBe('tm_warthog_stick');
+    expect(DEVICES.vkb_trudder_mk5.imageKey).toBe('vkb_trudder_mk5');
+    expect(DEVICES.vkb_gunfighter_scg_l.mirrorPins).toBe(false);
+    expect(DEVICES.tm_warthog_stick.mirrorPins).toBe(false);
+    expect(DEVICES.vkb_trudder_mk5.mirrorPins).toBe(false);
+    expect(DEVICES.vkb_trudder_mk5.pins.length).toBe(0);
+
+    // Every pin on Gunfighter & Warthog must point to a real groupId and (when set) real ctrl in its template
+    for (const id of ['vkb_gunfighter_scg_l', 'tm_warthog_stick']) {
+      const dev = DEVICES[id];
+      expect(dev.pins.length).toBeGreaterThan(0);
+      const groups = [...dev.outerGroups, ...dev.innerGroups];
+      for (const pin of dev.pins) {
+        const targetGrpId = pin.groupId || pin.id;
+        const grp = groups.find((g) => g.id === targetGrpId);
+        expect(grp, `Missing group ${targetGrpId} for pin ${pin.id} on ${id}`).toBeDefined();
+        if (pin.ctrl) {
+          expect(
+            grp!.controls.some((c) => c.ctrl === pin.ctrl),
+            `Missing ctrl ${pin.ctrl} in group ${targetGrpId} on ${id}`
+          ).toBe(true);
+        }
+      }
+    }
+
     // VKB T-Rudder Mk.V has a single rudder axis and no physical toe brakes
     expect(DEVICES.vkb_trudder_mk5.axes.length).toBe(1);
     expect(DEVICES.vkb_trudder_mk5.axes[0].verified).toBe(false);

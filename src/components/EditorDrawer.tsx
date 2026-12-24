@@ -190,10 +190,12 @@ export const EditorDrawer: React.FC = () => {
                 <>
                   <img src={imgSrc} alt={tmpl?.name || js} />
                   {(tmpl?.pins || []).map((p) => {
-                    const px =
-                      (tmpl?.brand === 'Virpil' || tmpl?.brand === 'VKB') && !isL && tmpl?.kind === 'stick'
-                        ? 100 - p.x
-                        : p.x;
+                    const mirrorOpt = (tmpl as (DeviceTemplate & { mirrorPins?: boolean }) | undefined)?.mirrorPins;
+                    const shouldMirror =
+                      mirrorOpt !== undefined
+                        ? mirrorOpt
+                        : (tmpl?.brand === 'Virpil' || tmpl?.brand === 'VKB') && !isL && tmpl?.kind === 'stick';
+                    const px = shouldMirror ? 100 - p.x : p.x;
                     const isAct = p.ctrl ? p.ctrl === ctrl : cluster?.id === p.id;
                     return (
                       <div

@@ -46,6 +46,8 @@ export interface DeviceTemplate {
   side: DeviceSide;
   kind: DeviceKind;
   imageKey: string | null;
+  /** Optional explicit override for horizontal pin mirroring (false = pins authored directly on this photo) */
+  mirrorPins?: boolean;
   product: string;
   productRegex?: string;
   pins: DevicePin[];

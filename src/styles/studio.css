@@ -681,7 +681,14 @@ html, body, #root {
   padding: 10px;
   align-items: center;
 }
-.pedals-body img { width: 100%; max-height: 145px; object-fit: contain; }
+.pedals-body img {
+  width: 100%;
+  height: auto;
+  max-height: 145px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.55));
+}
 
 /* ==================== LOGITECH G915 X KEYBOARD ==================== */
 .g915x-shell {
@@ -811,6 +818,8 @@ html, body, #root {
 .editor-photo-wrap {
   position: relative;
   display: inline-block;
+  max-width: 100%;
+  max-height: 100%;
   line-height: 0;
 }
 .editor-photo-wrap img {
@@ -819,6 +828,7 @@ html, body, #root {
   max-height: 170px;
   width: auto;
   height: auto;
+  object-fit: contain;
 }
 .cluster-pills { display: flex; flex-direction: column; gap: 4px; max-height: 162px; overflow-y: auto; }
 .cluster-pill {

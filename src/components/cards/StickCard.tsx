@@ -360,7 +360,12 @@ export const StickCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ s
             <div className={`stick-photo-wrap ${tmpl.brand === 'Virpil' ? 'tall' : ''}`}>
               <img src={imgSrc} alt={tmpl.name} />
               {(tmpl.pins || []).map((p) => {
-                const px = (tmpl.brand === 'Virpil' || tmpl.brand === 'VKB') && !isL ? 100 - p.x : p.x;
+                const mirrorOpt = (tmpl as DeviceTemplate & { mirrorPins?: boolean }).mirrorPins;
+                const shouldMirror =
+                  mirrorOpt !== undefined
+                    ? mirrorOpt
+                    : (tmpl.brand === 'Virpil' || tmpl.brand === 'VKB') && !isL;
+                const px = shouldMirror ? 100 - p.x : p.x;
                 const targetGrpId = p.groupId || p.id;
                 const grp = [...(tmpl.outerGroups || []), ...(tmpl.innerGroups || [])].find((g) => g.id === targetGrpId);
                 const hasSel = p.ctrl
