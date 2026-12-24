@@ -57,16 +57,26 @@ export const Navbar: React.FC = () => {
 
   const activeProf = managedProfiles.find((p) => p.id === activeProfileId);
   const myProfiles = managedProfiles.filter((p) => p.sourceType !== 'starter' || p.id === activeProfileId);
-  const has32BtnCapDevice = liveGamepads.some((gp) => {
-    if (gp.buttonCount !== 32) return false;
-    const matchedSlot = gp.matchedJs ? rigSlots.find((s) => s.js === gp.matchedJs) : null;
-    const tmpl = matchedSlot ? devices[matchedSlot.templateId] : null;
-    if (tmpl?.kind === 'panel1') return true;
-    const totalCtrls =
-      (tmpl?.outerGroups || []).reduce((acc, g) => acc + g.controls.length, 0) +
-      (tmpl?.innerGroups || []).reduce((acc, g) => acc + g.controls.length, 0);
-    return totalCtrls > 32;
-  });
+  const has32BtnCapDevice =
+    liveGamepads.some((gp) => {
+      if (gp.buttonCount !== 32) return false;
+      const matchedSlot = gp.matchedJs ? rigSlots.find((s) => s.js === gp.matchedJs) : null;
+      const tmpl = matchedSlot ? devices[matchedSlot.templateId] : null;
+      if (tmpl?.kind === 'panel1') return true;
+      const totalCtrls =
+        (tmpl?.outerGroups || []).reduce((acc, g) => acc + g.controls.length, 0) +
+        (tmpl?.innerGroups || []).reduce((acc, g) => acc + g.controls.length, 0);
+      return totalCtrls > 32;
+    }) ||
+    rigSlots.some((s) => {
+      const tmpl = devices[s.templateId];
+      if (!tmpl) return false;
+      if (tmpl.kind === 'panel1') return true;
+      const totalCtrls =
+        (tmpl.outerGroups || []).reduce((acc, g) => acc + g.controls.length, 0) +
+        (tmpl.innerGroups || []).reduce((acc, g) => acc + g.controls.length, 0);
+      return totalCtrls > 32;
+    });
   const closeAllMenus = () => {
     setProfOpen(false);
     setLayoutOpen(false);
@@ -447,7 +457,11 @@ export const Navbar: React.FC = () => {
                 setLiveUsbEnabled(true);
               }
             }}
-            title="Live Input Monitor — press any stick, panel, keyboard, or mouse button to light it up live"
+            title={
+              liveUsbBackend === 'directinput'
+                ? 'Live USB Input — Native DirectInput 8 (all 128 buttons, matches Star Citizen)'
+                : 'Live USB Input — Web Gamepad API (32-button browser limit; install Windows Desktop App for 128-button DirectInput 8)'
+            }
           >
             {liveUsbEnabled && <span className="mode-dot" />}
             <span>🎮 Live Input{liveUsbEnabled ? ` (${liveGamepads.length})` : ''}</span>
@@ -605,21 +619,40 @@ export const Navbar: React.FC = () => {
                 </div>
               )}
 
-              {/* 32-Button Browser Cap Notice (only in web_gamepad mode) */}
+              {/* 32-Button Browser Cap Notice & Native Windows Desktop App Install Guidance */}
               {liveUsbBackend === 'web_gamepad' && has32BtnCapDevice && (
                 <div
                   style={{
                     marginTop: 8,
-                    padding: '6px 8px',
-                    borderRadius: 7,
+                    padding: '8px 10px',
+                    borderRadius: 8,
                     background: 'rgba(245, 158, 11, 0.12)',
-                    border: '1px solid rgba(245, 158, 11, 0.38)',
+                    border: '1px solid rgba(245, 158, 11, 0.42)',
                     fontSize: 10.5,
                     color: '#fde68a',
-                    lineHeight: 1.38,
+                    lineHeight: 1.42,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
                   }}
                 >
-                  ℹ️ Note: Windows/Browser Gamepad API caps DirectInput at 32 buttons; buttons 33+ (E1–E3) still work in Star Citizen!
+                  <div>
+                    ℹ️ <b>32-Button Browser Limit:</b> Web browsers cap USB controllers at 32 buttons (buttons 33+ like
+                    E1–E3 still export cleanly to Star Citizen, they just can&apos;t light up in a browser).
+                  </div>
+                  <div style={{ color: '#e2e8f0' }}>
+                    <b>Install Native Windows App:</b> Download the Windows <code>.exe</code>/<code>.msi</code>{' '}
+                    installer from GitHub Releases for native 128-button DirectInput 8 support matching Star Citizen.
+                  </div>
+                  <a
+                    href="https://github.com/ddfrathb/sc-cockpit-studio/releases"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-sm btn-amber"
+                    style={{ textDecoration: 'none', alignSelf: 'flex-start' }}
+                  >
+                    ⬇ Download Windows Installer (Releases) ↗
+                  </a>
                 </div>
               )}
             </div>

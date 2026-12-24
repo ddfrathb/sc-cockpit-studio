@@ -49,9 +49,13 @@ export const ControlNode: React.FC<{
   const isLivePressed = useCockpitStore(
     (s) => s.liveActiveKeys.includes(key) || s.liveKbmActiveKeys.includes(key)
   );
+  const liveUsbBackend = useCockpitStore((s) => s.liveUsbBackend);
   const isSelected = selectedKey === key;
   const q = searchQuery.trim().toLowerCase();
   const [hoverAnchor, setHoverAnchor] = useState<TooltipAnchorRect | null>(null);
+  const btnNumMatch = /^button(\d+)$/i.exec(ctrl);
+  const isOver32BtnInWeb =
+    liveUsbBackend === 'web_gamepad' && btnNumMatch !== null && parseInt(btnNumMatch[1], 10) > 32;
 
   const nodeConflicts = useMemo(
     () => getConflictsForControl(getCachedConflicts(allBindings), js, ctrl),
@@ -200,6 +204,22 @@ export const ControlNode: React.FC<{
             }}
           >
             Logitech G HUB programmable button — does not send raw Windows/SC input until mapped to a key in G HUB.
+          </div>
+        )}
+        {isOver32BtnInWeb && (
+          <div
+            style={{
+              marginTop: 6,
+              padding: '5px 7px',
+              borderRadius: 6,
+              background: 'rgba(245, 158, 11, 0.14)',
+              border: '1px solid rgba(245, 158, 11, 0.4)',
+              color: '#fde68a',
+              fontSize: 10.5,
+              lineHeight: 1.35,
+            }}
+          >
+            ℹ️ Browser live-press is capped at 32 buttons — install the Windows Desktop App for native 128-button DirectInput 8.
           </div>
         )}
         {hasConflict && (
