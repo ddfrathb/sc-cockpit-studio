@@ -28,6 +28,7 @@ export const Navbar: React.FC = () => {
     discoveredInstalls,
     availableChannels,
     activeChannel,
+    connectGameFolder,
     switchChannel,
     selectInstallRoot,
     openGameFolder,
@@ -53,6 +54,17 @@ export const Navbar: React.FC = () => {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const activeProf = managedProfiles.find((p) => p.id === activeProfileId);
+  const myProfiles = managedProfiles.filter((p) => p.sourceType !== 'starter' || p.id === activeProfileId);
+  const has32BtnCapDevice = liveGamepads.some((gp) => {
+    if (gp.buttonCount !== 32) return false;
+    const matchedSlot = gp.matchedJs ? rigSlots.find((s) => s.js === gp.matchedJs) : null;
+    const tmpl = matchedSlot ? devices[matchedSlot.templateId] : null;
+    if (tmpl?.kind === 'panel1') return true;
+    const totalCtrls =
+      (tmpl?.outerGroups || []).reduce((acc, g) => acc + g.controls.length, 0) +
+      (tmpl?.innerGroups || []).reduce((acc, g) => acc + g.controls.length, 0);
+    return totalCtrls > 32;
+  });
   const closeAllMenus = () => {
     setProfOpen(false);
     setLayoutOpen(false);
@@ -221,7 +233,7 @@ export const Navbar: React.FC = () => {
       </div>
 
       <div className="nav-right">
-        {/* Profile Switcher Popover */}
+        {/* Simplified "My Cockpit" Profile Switcher Popover */}
         <div className="pop-wrap">
           <button
             className="btn"
@@ -229,22 +241,23 @@ export const Navbar: React.FC = () => {
               setProfOpen((o) => !o);
               setLayoutOpen(false);
               setLocalOpen(false);
+              setUsbOpen(false);
             }}
-            title="Switch active Star Citizen XML profile or starter"
+            title="Switch between your Star Citizen game files or import an XML"
           >
-            <span>{activeProf?.locked ? '🔒' : activeProf?.sourceType === 'shared' ? '🔗' : '📄'}</span>
+            <span>{activeProf?.locked ? '🔒' : activeProf?.sourceType === 'shared' ? '🔗' : '🚀'}</span>
             <span style={{ maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {activeProf?.label || 'Select Profile'}
+              {activeProf?.sourceType === 'starter' ? 'My Cockpit' : activeProf?.label || 'My Cockpit'}
             </span>
             {activeProf?.dirty && <span style={{ color: '#fbbf24' }}>●</span>}
             <span style={{ opacity: 0.6 }}>▾</span>
           </button>
 
           {profOpen && (
-            <div className="popover" style={{ minWidth: 330 }}>
+            <div className="popover" style={{ minWidth: 320 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#7dd3fc', textTransform: 'uppercase' }}>
-                  Profiles &amp; Game XMLs
+                  My Cockpit &amp; Game Files
                 </span>
                 <button
                   className="btn btn-sm"
@@ -253,11 +266,11 @@ export const Navbar: React.FC = () => {
                     fileRef.current?.click();
                   }}
                 >
-                  ＋ Import XML
+                  ＋ Open XML…
                 </button>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 300, overflowY: 'auto' }}>
-                {managedProfiles.map((p) => {
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 260, overflowY: 'auto' }}>
+                {myProfiles.map((p) => {
                   const isAct = p.id === activeProfileId;
                   return (
                     <button
@@ -270,7 +283,7 @@ export const Navbar: React.FC = () => {
                     >
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {p.locked ? '🔒 ' : p.sourceType === 'starter' ? '⭐ ' : p.sourceType === 'shared' ? '🔗 ' : '📄 '}
+                          {p.locked ? '🔒 ' : p.sourceType === 'starter' ? '🚀 ' : p.sourceType === 'shared' ? '🔗 ' : '📄 '}
                           {p.label}
                         </div>
                         <div style={{ fontSize: 10, color: 'var(--muted)' }}>
@@ -282,7 +295,28 @@ export const Navbar: React.FC = () => {
                   );
                 })}
               </div>
-              <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(56,189,248,0.16)', display: 'flex', justifyContent: 'space-between' }}>
+              <div
+                style={{
+                  marginTop: 8,
+                  paddingTop: 8,
+                  borderTop: '1px solid rgba(56,189,248,0.16)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                }}
+              >
+                {!connectedFolderName && (
+                  <button
+                    className="btn btn-sm btn-primary"
+                    onClick={() => {
+                      setProfOpen(false);
+                      void connectGameFolder();
+                    }}
+                  >
+                    📂 Connect SC Folder
+                  </button>
+                )}
                 <button
                   className="btn btn-sm btn-ghost"
                   onClick={() => {
@@ -290,17 +324,19 @@ export const Navbar: React.FC = () => {
                     reopenOnboarding();
                   }}
                 >
-                  🚀 Quick Start
+                  🚀 Switch Hardware Starter
                 </button>
-                <button
-                  className="btn btn-sm btn-primary"
-                  onClick={() => {
-                    setProfOpen(false);
-                    setSetupDrawerTab('xmls');
-                  }}
-                >
-                  Manage XMLs &amp; Folder →
-                </button>
+                {connectedFolderName && (
+                  <button
+                    className="btn btn-sm btn-primary"
+                    onClick={() => {
+                      setProfOpen(false);
+                      setSetupDrawerTab('xmls');
+                    }}
+                  >
+                    Manage SC Folder →
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -409,17 +445,17 @@ export const Navbar: React.FC = () => {
                 setLiveUsbEnabled(true);
               }
             }}
-            title="Live USB Controller Input Monitor — press any stick or panel switch to light it up live"
+            title="Live Input Monitor — press any stick, panel, keyboard, or mouse button to light it up live"
           >
             {liveUsbEnabled && <span className="mode-dot" />}
-            <span>🎮 Live USB{liveUsbEnabled ? ` (${liveGamepads.length})` : ''}</span>
+            <span>🎮 Live Input{liveUsbEnabled ? ` (${liveGamepads.length})` : ''}</span>
           </button>
 
           {usbOpen && (
-            <div className="popover" style={{ minWidth: 340 }}>
+            <div className="popover" style={{ minWidth: 345 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#6ee7b7', textTransform: 'uppercase' }}>
-                  🎮 Live USB Controller Monitor
+                  🎮 Live Input Monitor (USB + KB/M)
                 </span>
                 <div style={{ display: 'flex', gap: 4 }}>
                   {liveUsbEnabled && (
@@ -532,6 +568,24 @@ export const Navbar: React.FC = () => {
                       </select>
                     </div>
                   ))}
+                </div>
+              )}
+
+              {/* 32-Button DirectInput Cap Notice (e.g. VPC Panel #1 E1–E3 button33–41) */}
+              {has32BtnCapDevice && (
+                <div
+                  style={{
+                    marginTop: 8,
+                    padding: '6px 8px',
+                    borderRadius: 7,
+                    background: 'rgba(245, 158, 11, 0.12)',
+                    border: '1px solid rgba(245, 158, 11, 0.38)',
+                    fontSize: 10.5,
+                    color: '#fde68a',
+                    lineHeight: 1.38,
+                  }}
+                >
+                  ℹ️ Note: Windows/Browser Gamepad API caps DirectInput at 32 buttons; buttons 33+ (E1–E3) still work in Star Citizen!
                 </div>
               )}
             </div>

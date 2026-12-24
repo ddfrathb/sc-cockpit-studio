@@ -38,6 +38,7 @@ export const SetupDrawer: React.FC = () => {
     revertToOriginal,
     changeLog,
     exportChangeLog,
+    reopenOnboarding,
   } = useCockpitStore();
 
   const [addTemplateId, setAddTemplateId] = useState('vkb_evo_sce_l');
@@ -68,6 +69,7 @@ export const SetupDrawer: React.FC = () => {
 
   const curRigSig = rigSlots.map((s) => s.templateId).sort().join('|');
   const hasJs1AndJs2 = rigSlots.some((s) => s.js === 'js1') && rigSlots.some((s) => s.js === 'js2');
+  const myProfiles = managedProfiles.filter((p) => p.sourceType !== 'starter' || p.id === activeProfileId);
 
   return (
     <div className="setup-backdrop" onClick={() => setSetupDrawerTab(null)}>
@@ -88,7 +90,7 @@ export const SetupDrawer: React.FC = () => {
         <div style={{ display: 'flex', gap: 6, padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
           {(
             [
-              ['xmls', `📁 Game XMLs (${managedProfiles.length})`],
+              ['xmls', `📁 My Profile & SC Folder (${myProfiles.length})`],
               ['rig', `🎛️ Hardware Rig (${rigSlots.length})`],
               ['log', `📜 Change Log (${changeLog.length})`],
             ] as const
@@ -215,11 +217,22 @@ export const SetupDrawer: React.FC = () => {
                 )}
               </div>
 
-              <div className="ctrl-group-title" style={{ marginTop: 4 }}>
-                Managed Profiles &amp; Starters
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                <div className="ctrl-group-title" style={{ margin: 0 }}>
+                  Your Cockpit Files &amp; Exports
+                </div>
+                <button
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => {
+                    setSetupDrawerTab(null);
+                    reopenOnboarding();
+                  }}
+                >
+                  🚀 Switch Hardware Starter
+                </button>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {managedProfiles.map((p) => {
+                {myProfiles.map((p) => {
                   const isAct = p.id === activeProfileId;
                   return (
                     <div

@@ -572,6 +572,23 @@ html, body, #root {
 
 /* ==================== PANEL #1 & PEDALS ==================== */
 .panel1-body { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.panel1-faceplate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
+  gap: 8px;
+  align-items: start;
+}
+.panel1-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+@container tile (max-width: 540px) {
+  .panel1-faceplate {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .panel1-photo-box {
   display: flex;
   justify-content: center;
@@ -634,6 +651,13 @@ html, body, #root {
 .kb-key:hover { border-color: var(--cyan); background: rgba(24, 39, 68, 0.95); }
 .kb-key.ghub-key { border-color: rgba(168, 85, 247, 0.45); background: rgba(59, 25, 92, 0.28); }
 .kb-key.selected { border-color: var(--amber); background: rgba(245, 158, 11, 0.18); box-shadow: 0 0 10px rgba(245, 158, 11, 0.35); }
+.kb-key.live-pressed {
+  border-color: #34d399 !important;
+  background: rgba(16, 185, 129, 0.3) !important;
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.85), 0 0 18px rgba(52, 211, 153, 0.55) !important;
+  transform: scale(1.04);
+  z-index: 6;
+}
 .kb-key.dimmed { opacity: 0.22; }
 .kb-key-top { display: flex; justify-content: space-between; align-items: center; gap: 2px; font-size: 9.5px; font-weight: 800; color: #cbd5e1; }
 .kb-mod-dots { display: flex; gap: 2px; }

@@ -463,6 +463,50 @@ describe('Star Citizen 5.0 DOM-preserving XML engine', () => {
     expect(js2Conflicts[0].mode).toBe('Combat');
   });
 
+  it('round-trips real SC 5.0 Profiles/default/actionmaps.xml wrapped in <ActionMaps><ActionProfiles>', () => {
+    const actionProfilesXml = `<ActionMaps>
+  <ActionProfiles version="1" optionsVersion="2" rebindVersion="2" profileName="default">
+    <CustomisationUIHeader label="default" image=""/>
+    <deviceoptions name="LEFT VPC Stick WarBRD  {80D33344-0000-0000-0000-504944564944}">
+      <option input="x" deadzone="0.04"/>
+    </deviceoptions>
+    <options type="joystick" instance="1" Product="LEFT VPC Stick WarBRD  {80D33344-0000-0000-0000-504944564944}">
+      <flight_move_strafe_lateral exponent="1.2"/>
+    </options>
+    <actionmap name="spaceship_movement">
+      <action name="v_afterburner">
+        <rebind input="js1_button3"/>
+      </action>
+    </actionmap>
+  </ActionProfiles>
+</ActionMaps>`;
+
+    const parsed = parseScXml(actionProfilesXml, DEVICES, CATALOG, [], true);
+    expect(parsed.profileName).toBe('default');
+    expect(parsed.rigSlots.find((s) => s.js === 'js1')?.templateId).toBe('vpc_alpha_l');
+    expect(parsed.bindings.find((b) => b.action === 'v_afterburner')?.ctrl).toBe('button3');
+
+    const edited = parsed.bindings.map((b) =>
+      b.action === 'v_afterburner' ? { ...b, ctrl: 'button1', rawCtrl: 'button1' } : b
+    );
+    const patched = patchScXml(edited, parsed.rigSlots, DEVICES, {
+      target: 'active_game',
+      profileName: 'IgnoredName',
+      includeKbmCustom: true,
+      originalRawXml: actionProfilesXml,
+    });
+
+    // Must keep the <ActionMaps><ActionProfiles profileName="default"> wrapper intact without duplicating headers/actionmaps outside it
+    expect(patched).toContain('<ActionMaps>');
+    expect(patched).toContain('<ActionProfiles version="1" optionsVersion="2" rebindVersion="2" profileName="default">');
+    expect(patched).toContain('deadzone="0.04"');
+    expect(patched).toContain('exponent="1.2"');
+    expect(patched).toContain('input="js1_button1"');
+    expect(patched).not.toContain('input="js1_button3"');
+    expect((patched.match(/<CustomisationUIHeader/g) || []).length).toBe(1);
+    expect((patched.match(/<actionmap name="spaceship_movement"/g) || []).length).toBe(1);
+  });
+
   it('validates active file safety, duplicates, and conflicts', () => {
     const issues = validateScExport(
       [

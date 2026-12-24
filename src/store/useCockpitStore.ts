@@ -189,10 +189,11 @@ export interface CockpitState {
   availableChannels: GameChannel[];
   activeChannel: GameChannel;
 
-  // Live USB Controller / Gamepad Monitor
+  // Live USB Controller / Gamepad & KB/M Input Monitor
   liveUsbEnabled: boolean;
   liveUsbAutoSelect: boolean;
   liveActiveKeys: string[];
+  liveKbmActiveKeys: string[];
   liveGamepads: ConnectedGamepadInfo[];
   liveLastEvent: LiveInputEvent | null;
   liveGamepadOverrides: Record<number, string>;
@@ -312,11 +313,13 @@ export interface CockpitState {
   setKbModeFilter: (mode: string) => void;
   toggleLabelDensity: () => void;
 
-  // Live USB Monitor actions
+  // Live USB & KB/M Input Monitor actions
   setLiveUsbEnabled: (enabled: boolean) => void;
   setLiveUsbAutoSelect: (autoSelect: boolean) => void;
   setLiveGamepadOverride: (gamepadIndex: number, jsSlot: string) => void;
   recalibrateLiveUsbAxes: () => void;
+  pressLiveKbmKey: (js: string, ctrl: string, rawLabel: string, autoReleaseMs?: number) => void;
+  releaseLiveKbmKey: (js: string, ctrl: string) => void;
 }
 
 const initialProfiles = buildStarterManagedList();
@@ -324,6 +327,8 @@ const defaultProfile = initialProfiles.find((p) => p.id === startersJson.default
 let startupRan = false;
 let gamepadMonitorHandle: GamepadMonitorHandle | null = null;
 let lastAutoSelectedEventTs = 0;
+const kbmKeyLatchMap = new Map<string, { pressedAt: number; held: boolean; timer?: ReturnType<typeof setTimeout> }>();
+const KBM_MIN_LATCH_MS = 350;
 
 export const useCockpitStore = create<CockpitState>((set, get) => {
   const pushHistory = (desc: string, type: ChangeLogEntry['type'], detail?: string) => {
@@ -402,6 +407,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     liveUsbEnabled: false,
     liveUsbAutoSelect: true,
     liveActiveKeys: [],
+    liveKbmActiveKeys: [],
     liveGamepads: [],
     liveLastEvent: null,
     liveGamepadOverrides: {},
@@ -1347,11 +1353,15 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         }
         gamepadMonitorHandle.start();
         set({ liveUsbEnabled: true });
-        get().showToast('🎮 Live USB Input Monitor active — press any stick or panel switch!', 'success');
+        get().showToast('🎮 Live Input Monitor active — press any stick, panel, keyboard, or mouse button!', 'success');
       } else {
         gamepadMonitorHandle?.stop();
-        set({ liveUsbEnabled: false, liveActiveKeys: [] });
-        get().showToast('Live USB Input Monitor paused', 'info');
+        for (const entry of kbmKeyLatchMap.values()) {
+          if (entry.timer) clearTimeout(entry.timer);
+        }
+        kbmKeyLatchMap.clear();
+        set({ liveUsbEnabled: false, liveActiveKeys: [], liveKbmActiveKeys: [] });
+        get().showToast('Live Input Monitor paused', 'info');
       }
     },
 
@@ -1374,6 +1384,64 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
       if (!gamepadMonitorHandle) return;
       gamepadMonitorHandle.recalibrateAxes();
       get().showToast('🎯 Recalibrated resting USB axis baselines', 'info');
+    },
+
+    pressLiveKbmKey: (js, ctrl, rawLabel, autoReleaseMs) => {
+      const s = get();
+      if (!s.liveUsbEnabled) return;
+      const key = `${js}_${ctrl}`;
+      const now = Date.now();
+      const existing = kbmKeyLatchMap.get(key);
+      if (existing?.timer) clearTimeout(existing.timer);
+
+      const entry: { pressedAt: number; held: boolean; timer?: ReturnType<typeof setTimeout> } = {
+        pressedAt: now,
+        held: !autoReleaseMs,
+      };
+      if (autoReleaseMs) {
+        entry.timer = setTimeout(() => {
+          kbmKeyLatchMap.delete(key);
+          set((cur) => ({ liveKbmActiveKeys: cur.liveKbmActiveKeys.filter((k) => k !== key) }));
+        }, autoReleaseMs);
+      }
+      kbmKeyLatchMap.set(key, entry);
+
+      const ev: LiveInputEvent = {
+        js,
+        ctrl,
+        key,
+        rawLabel,
+        gamepadId: js === 'kb1' ? 'Keyboard' : 'Mouse',
+        gamepadIndex: -1,
+        ts: now,
+      };
+      set((cur) => ({
+        liveKbmActiveKeys: cur.liveKbmActiveKeys.includes(key) ? cur.liveKbmActiveKeys : [...cur.liveKbmActiveKeys, key],
+        liveLastEvent: ev,
+        ...(cur.liveUsbAutoSelect ? { selectedKey: key } : {}),
+      }));
+    },
+
+    releaseLiveKbmKey: (js, ctrl) => {
+      const key = `${js}_${ctrl}`;
+      const existing = kbmKeyLatchMap.get(key);
+      if (!existing) return;
+      existing.held = false;
+      if (existing.timer) clearTimeout(existing.timer);
+      const elapsed = Date.now() - existing.pressedAt;
+      const remaining = Math.max(0, KBM_MIN_LATCH_MS - elapsed);
+      if (remaining === 0) {
+        kbmKeyLatchMap.delete(key);
+        set((cur) => ({ liveKbmActiveKeys: cur.liveKbmActiveKeys.filter((k) => k !== key) }));
+      } else {
+        existing.timer = setTimeout(() => {
+          const curEntry = kbmKeyLatchMap.get(key);
+          if (curEntry && !curEntry.held) {
+            kbmKeyLatchMap.delete(key);
+            set((cur) => ({ liveKbmActiveKeys: cur.liveKbmActiveKeys.filter((k) => k !== key) }));
+          }
+        }, remaining);
+      }
     },
   };
 });

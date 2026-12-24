@@ -19,6 +19,30 @@ describe('Hardware definitions and cross-hardware translator', () => {
       expect(blackPin.ctrl).toBeTruthy();
       expect(blackPin.groupId).toBe('top');
     }
+    // Virpil Alpha L/R live-verified Side Switch, Left Pyramid Hat, and Right Castle Hat mappings
+    const getGroup = (devId: string, grpId: string) =>
+      [...DEVICES[devId].outerGroups, ...DEVICES[devId].innerGroups].find((g) => g.id === grpId)!;
+
+    for (const id of ['vpc_alpha_l', 'vpc_alpha_r']) {
+      const side = getGroup(id, 'side').controls;
+      expect(side.map((c) => `${c.label}:${c.ctrl}`)).toEqual(['Up:button29', 'Press:button28', 'Down:button30']);
+    }
+
+    const leftPyr = getGroup('vpc_alpha_l', 'pyr').controls;
+    expect(leftPyr.find((c) => c.pos === 'left')?.ctrl).toBe('button12');
+    expect(leftPyr.find((c) => c.pos === 'right')?.ctrl).toBe('button10');
+
+    const rightPyr = getGroup('vpc_alpha_r', 'pyr').controls;
+    expect(rightPyr.find((c) => c.pos === 'left')?.ctrl).toBe('button10');
+    expect(rightPyr.find((c) => c.pos === 'right')?.ctrl).toBe('button12');
+
+    const rightCas = getGroup('vpc_alpha_r', 'cas').controls;
+    expect(rightCas.find((c) => c.pos === 'left')?.ctrl).toBe('button16');
+    expect(rightCas.find((c) => c.pos === 'right')?.ctrl).toBe('button18');
+
+    // pvp_virpil_full starter has no stale js4_button19 / js4_button20 dev bindings
+    const virpilBinds = startersJson.profiles.pvp_virpil_full.bindings;
+    expect(virpilBinds.some((b) => b.js === 'js4' && (b.ctrl === 'button19' || b.ctrl === 'button20'))).toBe(false);
   });
 
   it('includes all 12 original devices plus 4 universal community hardware templates with zero personal data', () => {

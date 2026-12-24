@@ -2855,28 +2855,6 @@
         },
         {
           "js": "js4",
-          "ctrl": "button19",
-          "rawCtrl": "button19",
-          "actionMap": "spaceship_general",
-          "action": "v_toggle_all_doorlocks",
-          "name": "Lock / Unlock Exterior Doors",
-          "category": "Utility",
-          "mode": "All",
-          "note": "Locks or unlocks your ship's exterior doors/ramps so other players can't board you."
-        },
-        {
-          "js": "js4",
-          "ctrl": "button20",
-          "rawCtrl": "button20",
-          "actionMap": "spaceship_general",
-          "action": "v_toggle_all_doors",
-          "name": "Open / Close All Doors",
-          "category": "Utility",
-          "mode": "All",
-          "note": "Opens or closes all ramps, bays, and exterior ship doors from the pilot seat."
-        },
-        {
-          "js": "js4",
           "ctrl": "button1",
           "rawCtrl": "button1",
           "actionMap": "spaceship_general",

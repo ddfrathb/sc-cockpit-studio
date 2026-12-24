@@ -32,6 +32,7 @@ export const KeyboardG915XCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }
     showConflictsOnly,
     kbModifierFilter,
     kbModeFilter,
+    liveKbmActiveKeys,
     setKbModifierFilter,
     setKbModeFilter,
     selectControl,
@@ -133,6 +134,7 @@ export const KeyboardG915XCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }
                     : k.id;
                 const fullKey = `${slot.js}_${activeCtrl}`;
                 const isSel = selectedKey === fullKey || selectedKey === `${slot.js}_${k.id}`;
+                const isLiveKey = liveKbmActiveKeys.includes(`${slot.js}_${k.id}`);
                 const hasConflict = conflictBaseKeys.has(k.id);
                 const searchHit =
                   !q ||
@@ -147,7 +149,7 @@ export const KeyboardG915XCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }
                 return (
                   <div
                     key={k.id}
-                    className={`kb-key ${k.ghub ? 'ghub-key' : ''} ${hasConflict ? 'conflict' : ''} ${isSel ? 'selected' : ''} ${dimmed ? 'dimmed' : ''}`}
+                    className={`kb-key ${k.ghub ? 'ghub-key' : ''} ${hasConflict ? 'conflict' : ''} ${isSel ? 'selected' : ''} ${isLiveKey ? 'live-pressed' : ''} ${dimmed ? 'dimmed' : ''}`}
                     style={{ flex: k.w || 1 }}
                     onMouseEnter={(e) => {
                       const r = e.currentTarget.getBoundingClientRect();

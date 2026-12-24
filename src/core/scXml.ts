@@ -169,15 +169,18 @@ export function parseScXml(
     throw new Error(`Invalid Star Citizen XML: ${parseErr.textContent?.slice(0, 140) || 'parse error'}`);
   }
 
-  const root = doc.documentElement;
-  const profileName = root.getAttribute('profileName') || 'Imported_Profile';
-  const uiHeader = doc.querySelector('CustomisationUIHeader');
+  const container = doc.querySelector('ActionProfiles') || doc.documentElement;
+  const profileName =
+    container.getAttribute('profileName') ||
+    doc.documentElement.getAttribute('profileName') ||
+    'Imported_Profile';
+  const uiHeader = container.querySelector('CustomisationUIHeader') || doc.querySelector('CustomisationUIHeader');
   const label = uiHeader?.getAttribute('label') || profileName;
 
   // Detect joystick hardware instances from <options type="joystick">
   const detectedProducts: Array<{ instance: string; product: string }> = [];
   const slotMap = new Map<string, RigSlot>();
-  const optEls = Array.from(doc.querySelectorAll('options[type="joystick"]'));
+  const optEls = Array.from(container.querySelectorAll('options[type="joystick"]'));
   optEls.forEach((el, idx) => {
     const inst = el.getAttribute('instance');
     const product = el.getAttribute('Product') || '';
@@ -198,7 +201,7 @@ export function parseScXml(
   const bindings: Binding[] = [];
   const seenKeyAction = new Set<string>();
   const explicitUnboundActions = new Set<string>();
-  const actionMapEls = Array.from(doc.querySelectorAll('actionmap'));
+  const actionMapEls = Array.from(container.querySelectorAll('actionmap'));
 
   for (const amEl of actionMapEls) {
     const amName = amEl.getAttribute('name') || '';
@@ -385,26 +388,31 @@ export function patchScXml(
   }
 
   // Case 1: Patch directly onto original DOM so curves/deadzones/Tobii/untouched maps survive 100%
-  if (opts.originalRawXml && opts.originalRawXml.includes('<ActionMaps')) {
+  if (
+    opts.originalRawXml &&
+    (opts.originalRawXml.includes('<ActionMaps') || opts.originalRawXml.includes('<ActionProfiles'))
+  ) {
     const parser = new DOMParser();
     const doc = parser.parseFromString(opts.originalRawXml, 'application/xml');
     if (!doc.querySelector('parsererror')) {
-      const root = doc.documentElement;
-      root.setAttribute('profileName', effectiveProfileName);
+      // Real SC 5.0 Profiles/default/actionmaps.xml wraps content inside <ActionMaps><ActionProfiles ...>,
+      // whereas Controls/Mappings/layout_*_exported.xml puts everything directly under <ActionMaps>.
+      const container = doc.querySelector('ActionProfiles') || doc.documentElement;
+      container.setAttribute('profileName', effectiveProfileName);
 
       // Update or create <CustomisationUIHeader>
-      let header = root.querySelector(':scope > CustomisationUIHeader');
+      let header = container.querySelector(':scope > CustomisationUIHeader');
       if (!header) {
         header = doc.createElement('CustomisationUIHeader');
-        root.insertBefore(header, root.firstChild);
+        container.insertBefore(header, container.firstChild);
       }
       header.setAttribute('label', effectiveProfileName);
       if (!header.getAttribute('image')) header.setAttribute('image', '');
 
       // Ensure every active joystick slot has an <options type="joystick" instance="N"> node
       // without deleting existing child curve/inversion elements inside existing <options>!
-      const existingOpts = Array.from(root.querySelectorAll(':scope > options[type="joystick"]'));
-      const firstActionMap = root.querySelector(':scope > actionmap');
+      const existingOpts = Array.from(container.querySelectorAll(':scope > options[type="joystick"]'));
+      const firstActionMap = container.querySelector(':scope > actionmap');
       for (const sl of jsSlots) {
         const inst = sl.js.slice(2);
         const tmpl = devices[sl.templateId];
@@ -414,14 +422,14 @@ export function patchScXml(
           optEl.setAttribute('type', 'joystick');
           optEl.setAttribute('instance', inst);
           optEl.setAttribute('Product', tmpl.product);
-          if (firstActionMap) root.insertBefore(optEl, firstActionMap);
-          else root.appendChild(optEl);
+          if (firstActionMap) container.insertBefore(optEl, firstActionMap);
+          else container.appendChild(optEl);
         }
       }
 
       // First strip old managed rebinds from existing actionmaps (leaving gp1_* / Tobii / unmanaged untouched)
       const existingActionMaps = new Map<string, Element>();
-      for (const amEl of Array.from(root.querySelectorAll(':scope > actionmap'))) {
+      for (const amEl of Array.from(container.querySelectorAll(':scope > actionmap'))) {
         const amName = amEl.getAttribute('name') || '';
         if (!amName) continue;
         existingActionMaps.set(amName, amEl);
@@ -445,7 +453,7 @@ export function patchScXml(
         if (!amEl) {
           amEl = doc.createElement('actionmap');
           amEl.setAttribute('name', amName);
-          root.appendChild(amEl);
+          container.appendChild(amEl);
           existingActionMaps.set(amName, amEl);
         }
         for (const [actName, entries] of actMap.entries()) {
@@ -472,9 +480,9 @@ export function patchScXml(
       }
 
       // Prune completely empty actionmap shells that had all managed binds removed
-      for (const amEl of Array.from(root.querySelectorAll(':scope > actionmap'))) {
+      for (const amEl of Array.from(container.querySelectorAll(':scope > actionmap'))) {
         if (amEl.querySelectorAll(':scope > action').length === 0) {
-          root.removeChild(amEl);
+          container.removeChild(amEl);
         }
       }
 

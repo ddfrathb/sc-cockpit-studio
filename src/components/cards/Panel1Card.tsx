@@ -7,26 +7,29 @@ import { ControlNode } from './StickCard';
 export interface Panel1Zone {
   id: string;
   title: string;
-  layout: 'row2' | 'row3' | 'toggles6' | 'encoders3';
-  fullWidth?: boolean;
+  column: 'left' | 'right';
+  layout: 'row2' | 'row3' | 'guarded2' | 'toggles6' | 'encoders3';
   controls: DeviceControl[];
 }
 
 export const PANEL1_ZONES: Panel1Zone[] = [
+  // ==================== LEFT COLUMN ====================
   {
     id: 't12',
-    title: 'Guarded Toggles (T1 / T2 — Lift Guard = Active)',
-    layout: 'row2',
+    title: 'Guarded Toggles (T1 / T2)',
+    column: 'left',
+    layout: 'guarded2',
     controls: [
       { ctrl: 'button14', label: '▲ T1 Up (Armed)' },
-      { ctrl: 'button16', label: '▲ T2 Up (Armed)' },
       { ctrl: 'button13', label: '▼ T1 Safe' },
+      { ctrl: 'button16', label: '▲ T2 Up (Armed)' },
       { ctrl: 'button15', label: '▼ T2 Safe' },
     ],
   },
   {
     id: 't34',
     title: 'Upper Rockers (T3 / T4)',
+    column: 'left',
     layout: 'row2',
     controls: [
       { ctrl: 'button17', label: '◀ T3 Left' },
@@ -36,8 +39,25 @@ export const PANEL1_ZONES: Panel1Zone[] = [
     ],
   },
   {
+    id: 'b712',
+    title: 'LED Pushbuttons (B7–B12)',
+    column: 'left',
+    layout: 'row2',
+    controls: [
+      { ctrl: 'button7', label: 'B7' },
+      { ctrl: 'button8', label: 'B8' },
+      { ctrl: 'button9', label: 'B9' },
+      { ctrl: 'button10', label: 'B10' },
+      { ctrl: 'button11', label: 'B11' },
+      { ctrl: 'button12', label: 'B12' },
+    ],
+  },
+
+  // ==================== RIGHT COLUMN ====================
+  {
     id: 'b16',
     title: 'LED Pushbuttons (B1–B6)',
+    column: 'right',
     layout: 'row3',
     controls: [
       { ctrl: 'button1', label: 'B1' },
@@ -49,23 +69,10 @@ export const PANEL1_ZONES: Panel1Zone[] = [
     ],
   },
   {
-    id: 'b712',
-    title: 'LED Pushbuttons (B7–B12)',
-    layout: 'row3',
-    controls: [
-      { ctrl: 'button7', label: 'B7' },
-      { ctrl: 'button8', label: 'B8' },
-      { ctrl: 'button9', label: 'B9' },
-      { ctrl: 'button10', label: 'B10' },
-      { ctrl: 'button11', label: 'B11' },
-      { ctrl: 'button12', label: 'B12' },
-    ],
-  },
-  {
     id: 'dials',
     title: 'Analog Dials (A1 / A2)',
+    column: 'right',
     layout: 'row2',
-    fullWidth: true,
     controls: [
       { ctrl: 'slider1', label: 'A1 Dial' },
       { ctrl: 'slider2', label: 'A2 Dial' },
@@ -74,8 +81,8 @@ export const PANEL1_ZONES: Panel1Zone[] = [
   {
     id: 't510',
     title: 'Lower Metal Toggles (T5–T10)',
+    column: 'right',
     layout: 'toggles6',
-    fullWidth: true,
     controls: [
       { ctrl: 'button22', label: '▲ T5 Up' },
       { ctrl: 'button21', label: '▼ T5 Dn' },
@@ -94,8 +101,8 @@ export const PANEL1_ZONES: Panel1Zone[] = [
   {
     id: 'enc',
     title: 'Bottom Rotary Encoders (E1–E3)',
+    column: 'right',
     layout: 'encoders3',
-    fullWidth: true,
     controls: [
       { ctrl: 'button34', label: '↻ E1 CW' },
       { ctrl: 'button35', label: '↺ E1 CCW' },
@@ -112,7 +119,7 @@ export const PANEL1_ZONES: Panel1Zone[] = [
 
 export const Panel1Card: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ slot, tmpl }) => {
   const { bindings, selectedKey } = useCockpitStore();
-  const [showPhoto, setShowPhoto] = useState(true);
+  const [showPhoto, setShowPhoto] = useState(false);
   const [hlZone, setHlZone] = useState<string | null>(null);
 
   const byCtrl = useMemo(() => {
@@ -125,9 +132,41 @@ export const Panel1Card: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ 
     return m;
   }, [bindings, slot.js]);
 
+  const leftZones = PANEL1_ZONES.filter((z) => z.column === 'left');
+  const rightZones = PANEL1_ZONES.filter((z) => z.column === 'right');
+
   const renderZoneControls = (z: Panel1Zone) => {
+    if (z.layout === 'guarded2') {
+      // Side-by-side T1 | T2 stacks (Up Armed over Safe)
+      const pairs: [DeviceControl, DeviceControl][] = [];
+      for (let i = 0; i < z.controls.length; i += 2) {
+        pairs.push([z.controls[i], z.controls[i + 1]]);
+      }
+      return (
+        <div className="ctrl-row2" style={{ gap: 6 }}>
+          {pairs.map(([up, dn]) => (
+            <div key={up.ctrl} className="ctrl-stack" style={{ gap: 4 }}>
+              <ControlNode
+                js={slot.js}
+                ctrl={up.ctrl}
+                label={up.label}
+                guardedLift
+                bindings={byCtrl.get(up.ctrl) || []}
+              />
+              <ControlNode
+                js={slot.js}
+                ctrl={dn.ctrl}
+                label={dn.label}
+                bindings={byCtrl.get(dn.ctrl) || []}
+              />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
     if (z.layout === 'toggles6') {
-      // 2 rows × 3 metal toggle pairs (T5, T6, T7 on top row; T8, T9, T10 on bottom row)
+      // 3 columns × 2 rows of vertical metal toggle pairs (T5, T6, T7 / T8, T9, T10)
       const pairs: [DeviceControl, DeviceControl][] = [];
       for (let i = 0; i < z.controls.length; i += 2) {
         pairs.push([z.controls[i], z.controls[i + 1]]);
@@ -171,7 +210,6 @@ export const Panel1Card: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ 
             js={slot.js}
             ctrl={c.ctrl}
             label={c.label}
-            guardedLift={c.ctrl === 'button14' || c.ctrl === 'button16'}
             bindings={byCtrl.get(c.ctrl) || []}
           />
         ))}
@@ -179,13 +217,26 @@ export const Panel1Card: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ 
     );
   };
 
+  const renderZoneCard = (z: Panel1Zone) => (
+    <div
+      key={z.id}
+      id={`p1-${slot.js}-${z.id}`}
+      className={`ctrl-group ${hlZone === z.id ? 'group-hl' : ''}`}
+      onMouseEnter={() => setHlZone(z.id)}
+      onMouseLeave={() => setHlZone(null)}
+    >
+      <div className="ctrl-group-title">{z.title}</div>
+      {renderZoneControls(z)}
+    </div>
+  );
+
   return (
     <DeviceCardFrame
       slot={slot}
       tmpl={tmpl}
       headerExtras={
         <button className="btn btn-sm btn-ghost" onClick={() => setShowPhoto((v) => !v)}>
-          {showPhoto ? '🖼️ Hide Photo' : '🖼️ Show Photo'}
+          {showPhoto ? '🖼️ Hide Photo' : '🖼️ Reference Photo'}
         </button>
       }
     >
@@ -218,20 +269,10 @@ export const Panel1Card: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ 
           </div>
         )}
 
-        <div className="ctrl-row2">
-          {PANEL1_ZONES.map((z) => (
-            <div
-              key={z.id}
-              id={`p1-${slot.js}-${z.id}`}
-              className={`ctrl-group ${hlZone === z.id ? 'group-hl' : ''}`}
-              style={z.fullWidth ? { gridColumn: '1 / -1' } : undefined}
-              onMouseEnter={() => setHlZone(z.id)}
-              onMouseLeave={() => setHlZone(null)}
-            >
-              <div className="ctrl-group-title">{z.title}</div>
-              {renderZoneControls(z)}
-            </div>
-          ))}
+        {/* True 2-Column Physical VPC Control Panel #1 Faceplate */}
+        <div className="panel1-faceplate">
+          <div className="panel1-col">{leftZones.map(renderZoneCard)}</div>
+          <div className="panel1-col">{rightZones.map(renderZoneCard)}</div>
         </div>
       </div>
     </DeviceCardFrame>

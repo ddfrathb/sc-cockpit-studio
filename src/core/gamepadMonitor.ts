@@ -30,9 +30,13 @@ export interface GamepadMonitorOptions {
   devices: Record<string, DeviceTemplate>;
   manualOverrides?: Record<number, string>;
   axisThreshold?: number;
+  /** Minimum visual latch duration (ms) for fast rotary encoder/momentary pulses (default 350ms) */
+  pulseHoldMs?: number;
   onStateChange: (state: GamepadMonitorState) => void;
   /** Optional provider override for testing */
   getGamepads?: () => ArrayLike<Gamepad | null>;
+  /** Optional clock override for deterministic latch tests */
+  now?: () => number;
 }
 
 export interface GamepadMonitorHandle {
@@ -169,14 +173,19 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
   let devices: Record<string, DeviceTemplate> = opts.devices;
   let manualOverrides: Record<number, string> = { ...(opts.manualOverrides || {}) };
   const axisThreshold = opts.axisThreshold ?? 0.35;
+  const pulseHoldMs = opts.pulseHoldMs ?? 350;
   const getGamepads = opts.getGamepads || defaultGetGamepads;
+  const getNow = opts.now || (() => Date.now());
 
   let running = false;
   let rafId: number | null = null;
   let prevKeysSig = '';
   let prevGamepadsSig = '';
-  let prevActiveKeySet = new Set<string>();
+  let prevPhysicalKeySet = new Set<string>();
   let lastEvent: LiveInputEvent | null = null;
+
+  // Minimum visual latch expiration timestamp per key (keeps fast 20-40ms rotary encoder clicks visible)
+  const latchedUntil = new Map<string, number>();
 
   // Baseline resting axis values per gamepad index (keyed with id to auto-reset if device changes)
   const axisBaselines = new Map<number, { id: string; values: number[] }>();
@@ -214,9 +223,10 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
 
     const activeKeys: string[] = [];
     const activeKeySet = new Set<string>();
+    const physicalKeySet = new Set<string>();
     const gamepads: ConnectedGamepadInfo[] = [];
     let newlyTriggered: LiveInputEvent | null = null;
-    const now = Date.now();
+    const now = getNow();
 
     for (const gp of connected) {
       const slot = slotByGamepadIndex.get(gp.index) || null;
@@ -242,7 +252,7 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
       if (!slot) continue;
       const displayName = tmpl ? tmpl.shortName : gp.id;
 
-      // 1-indexed Star Citizen buttons: buttons[i] -> button{i+1}
+      // 1-indexed Star Citizen buttons: iterate ALL reported buttons (no 32-button cap)
       const buttons = gp.buttons || [];
       for (let i = 0; i < buttons.length; i++) {
         const btn = buttons[i];
@@ -250,10 +260,12 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
         if (btn.pressed || btn.value > 0.5) {
           const ctrl = `button${i + 1}`;
           const key = `${slot.js}_${ctrl}`;
-          if (!activeKeySet.has(key)) {
-            activeKeySet.add(key);
-            activeKeys.push(key);
-            if (!prevActiveKeySet.has(key) && !newlyTriggered) {
+          physicalKeySet.add(key);
+          if (!prevPhysicalKeySet.has(key)) {
+            if (pulseHoldMs > 0) {
+              latchedUntil.set(key, now + pulseHoldMs);
+            }
+            if (!newlyTriggered) {
               newlyTriggered = {
                 js: slot.js,
                 ctrl,
@@ -264,6 +276,10 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
                 ts: now,
               };
             }
+          }
+          if (!activeKeySet.has(key)) {
+            activeKeySet.add(key);
+            activeKeys.push(key);
           }
         }
       }
@@ -275,22 +291,35 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
         if (Math.abs(val - rest) > axisThreshold) {
           const ctrl = resolveAxisCtrl(i, tmpl);
           const key = `${slot.js}_${ctrl}`;
+          physicalKeySet.add(key);
+          if (!prevPhysicalKeySet.has(key) && !newlyTriggered) {
+            newlyTriggered = {
+              js: slot.js,
+              ctrl,
+              key,
+              rawLabel: `${displayName} → ${key}`,
+              gamepadId: gp.id,
+              gamepadIndex: gp.index,
+              ts: now,
+            };
+          }
           if (!activeKeySet.has(key)) {
             activeKeySet.add(key);
             activeKeys.push(key);
-            if (!prevActiveKeySet.has(key) && !newlyTriggered) {
-              newlyTriggered = {
-                js: slot.js,
-                ctrl,
-                key,
-                rawLabel: `${displayName} → ${key}`,
-                gamepadId: gp.id,
-                gamepadIndex: gp.index,
-                ts: now,
-              };
-            }
           }
         }
+      }
+    }
+
+    // Keep fast rotary encoder / momentary button pulses visibly lit until their latch expires
+    for (const [key, expiresAt] of latchedUntil.entries()) {
+      if (expiresAt > now) {
+        if (!activeKeySet.has(key)) {
+          activeKeySet.add(key);
+          activeKeys.push(key);
+        }
+      } else {
+        latchedUntil.delete(key);
       }
     }
 
@@ -318,10 +347,10 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
     if (keysSig !== prevKeysSig || gamepadsSig !== prevGamepadsSig) {
       prevKeysSig = keysSig;
       prevGamepadsSig = gamepadsSig;
-      prevActiveKeySet = activeKeySet;
+      prevPhysicalKeySet = physicalKeySet;
       opts.onStateChange(state);
     } else {
-      prevActiveKeySet = activeKeySet;
+      prevPhysicalKeySet = physicalKeySet;
     }
 
     return state;
@@ -367,7 +396,8 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
       window.removeEventListener('gamepaddisconnected', onGamepadEvent);
     }
     axisBaselines.clear();
-    prevActiveKeySet = new Set();
+    latchedUntil.clear();
+    prevPhysicalKeySet = new Set();
     prevKeysSig = '';
     prevGamepadsSig = '';
   };

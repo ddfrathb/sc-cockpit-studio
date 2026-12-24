@@ -84,6 +84,7 @@ describe('Live USB Gamepad / Controller Monitor (gamepadMonitor)', () => {
   it('tracks 1-indexed buttons, calibrates resting axes/dials to avoid spam, and only emits onStateChange on actual changes', () => {
     const changes: GamepadMonitorState[] = [];
     const onStateChange = vi.fn((st: GamepadMonitorState) => changes.push(st));
+    let nowMs = 1_000;
 
     // Resting Panel #1 has analog dials parked at -1.0 and +0.9 (must NOT trigger on initial baseline!)
     let currentGamepads: Array<Gamepad | null> = [
@@ -99,6 +100,7 @@ describe('Live USB Gamepad / Controller Monitor (gamepadMonitor)', () => {
       rigSlots: virpilFullRig,
       devices: DEVICES,
       onStateChange,
+      now: () => nowMs,
       getGamepads: () => currentGamepads,
     });
 
@@ -135,6 +137,7 @@ describe('Live USB Gamepad / Controller Monitor (gamepadMonitor)', () => {
     expect(onStateChange).toHaveBeenCalledTimes(2);
 
     // Poll 5: turn A1 analog dial significantly away from resting -1.0 baseline (to -0.2, delta = 0.8 > 0.35)
+    // (Use a clock advancing past the 350ms pulse latch so button22 has expired)
     currentGamepads = [
       mockGamepad({
         index: 0,
@@ -143,6 +146,7 @@ describe('Live USB Gamepad / Controller Monitor (gamepadMonitor)', () => {
         axes: [-0.2, 0.9],
       }),
     ];
+    nowMs += 400;
     const s5 = monitor.pollOnce();
     expect(s5.activeKeys).toEqual(['js4_slider1']);
     expect(s5.lastEvent?.ctrl).toBe('slider1');
@@ -153,6 +157,64 @@ describe('Live USB Gamepad / Controller Monitor (gamepadMonitor)', () => {
     const s6 = monitor.pollOnce();
     expect(s6.activeKeys).toEqual([]);
     expect(onStateChange).toHaveBeenCalledTimes(4);
+  });
+
+  it('latches fast rotary encoder pulses for 350ms and iterates beyond 32 buttons (button33..button41)', () => {
+    const onStateChange = vi.fn();
+    let nowMs = 10_000;
+    let currentGamepads: Array<Gamepad | null> = [
+      mockGamepad({
+        index: 0,
+        id: 'VPC Control Panel #1 (Vendor: 3344 Product: 0259)',
+        buttons: Array.from({ length: 41 }, () => ({ pressed: false })),
+        axes: [0, 0],
+      }),
+    ];
+
+    const monitor = createGamepadMonitor({
+      rigSlots: virpilFullRig,
+      devices: DEVICES,
+      pulseHoldMs: 350,
+      now: () => nowMs,
+      onStateChange,
+      getGamepads: () => currentGamepads,
+    });
+
+    // Initial connect reports full 41 buttons
+    const init = monitor.pollOnce();
+    expect(init.gamepads[0].buttonCount).toBe(41);
+    expect(init.activeKeys).toEqual([]);
+
+    // Brief 20ms click on E3 CW (button41 -> index 40, beyond 32-button DirectInput cap!)
+    currentGamepads = [
+      mockGamepad({
+        index: 0,
+        id: 'VPC Control Panel #1 (Vendor: 3344 Product: 0259)',
+        buttons: Array.from({ length: 41 }, (_, i) => ({ pressed: i === 40 })),
+        axes: [0, 0],
+      }),
+    ];
+    const pressed = monitor.pollOnce();
+    expect(pressed.activeKeys).toEqual(['js4_button41']);
+    expect(pressed.lastEvent?.ctrl).toBe('button41');
+
+    // Physically released 25ms later -> still visibly latched!
+    nowMs += 25;
+    currentGamepads = [
+      mockGamepad({
+        index: 0,
+        id: 'VPC Control Panel #1 (Vendor: 3344 Product: 0259)',
+        buttons: Array.from({ length: 41 }, () => ({ pressed: false })),
+        axes: [0, 0],
+      }),
+    ];
+    const latched = monitor.pollOnce();
+    expect(latched.activeKeys).toEqual(['js4_button41']);
+
+    // After 350ms latch expires -> clears cleanly
+    nowMs += 350;
+    const cleared = monitor.pollOnce();
+    expect(cleared.activeKeys).toEqual([]);
   });
 
   it('supports manualOverrides via updateRig when Windows names two identical sticks identically', () => {

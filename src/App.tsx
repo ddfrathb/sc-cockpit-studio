@@ -19,6 +19,57 @@ import { PedalsCard } from './components/cards/PedalsCard';
 import { KeyboardG915XCard } from './components/cards/KeyboardG915XCard';
 import { MouseG502XCard } from './components/cards/MouseG502XCard';
 
+const CODE_TO_SC_KB: Record<string, string> = {
+  Space: 'space',
+  Escape: 'escape',
+  Tab: 'tab',
+  Enter: 'enter',
+  Backspace: 'backspace',
+  ShiftLeft: 'lshift',
+  ShiftRight: 'rshift',
+  ControlLeft: 'lctrl',
+  ControlRight: 'rctrl',
+  AltLeft: 'lalt',
+  AltRight: 'ralt',
+  Minus: 'minus',
+  Equal: 'equals',
+  BracketLeft: 'lbracket',
+  BracketRight: 'rbracket',
+  Backslash: 'backslash',
+  Semicolon: 'semicolon',
+  Quote: 'apostrophe',
+  Comma: 'comma',
+  Period: 'period',
+  Slash: 'slash',
+  Backquote: 'grave',
+  CapsLock: 'capslock',
+  Insert: 'insert',
+  NumpadAdd: 'np_plus',
+};
+
+function mapEventCodeToScKey(code: string): string | null {
+  if (CODE_TO_SC_KB[code]) return CODE_TO_SC_KB[code];
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
+  if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  if (/^F([1-9]|1[0-2])$/.test(code)) return code.toLowerCase();
+  return null;
+}
+
+const MOUSE_BTN_TO_SC: Record<number, { ctrl: string; label: string }> = {
+  0: { ctrl: 'mouse1', label: 'Mouse Left (M1)' },
+  2: { ctrl: 'mouse2', label: 'Mouse Right (M2)' },
+  1: { ctrl: 'mouse3', label: 'Mouse Middle (M3)' },
+  3: { ctrl: 'mouse4', label: 'Mouse Back (M4)' },
+  4: { ctrl: 'mouse5', label: 'Mouse Forward (M5)' },
+};
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  if (!el) return false;
+  const tag = el.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+}
+
 export const App: React.FC = () => {
   const {
     rigSlots,
@@ -48,6 +99,9 @@ export const App: React.FC = () => {
     setShareModalOpen,
     showToast,
     toast,
+    liveUsbEnabled,
+    pressLiveKbmKey,
+    releaseLiveKbmKey,
   } = useCockpitStore();
 
   const [fileDropActive, setFileDropActive] = useState(false);
@@ -128,6 +182,76 @@ export const App: React.FC = () => {
       window.removeEventListener('drop', onDrop);
     };
   }, [importXmlText, showToast]);
+
+  // Always block Mouse4/Mouse5 (Back/Forward) browser navigation inside the app
+  useEffect(() => {
+    const blockBackForward = (e: MouseEvent) => {
+      if (e.button === 3 || e.button === 4) {
+        e.preventDefault();
+      }
+    };
+    window.addEventListener('mousedown', blockBackForward);
+    window.addEventListener('mouseup', blockBackForward);
+    window.addEventListener('auxclick', blockBackForward);
+    return () => {
+      window.removeEventListener('mousedown', blockBackForward);
+      window.removeEventListener('mouseup', blockBackForward);
+      window.removeEventListener('auxclick', blockBackForward);
+    };
+  }, []);
+
+  // Live Keyboard & Mouse input highlighting when Live Input Monitor is enabled
+  useEffect(() => {
+    if (!liveUsbEnabled) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditableTarget(e.target)) return;
+      const scKey = mapEventCodeToScKey(e.code);
+      if (!scKey) return;
+      pressLiveKbmKey('kb1', scKey, `Keyboard (${scKey.toUpperCase()})`);
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const scKey = mapEventCodeToScKey(e.code);
+      if (!scKey) return;
+      releaseLiveKbmKey('kb1', scKey);
+    };
+
+    const onMouseDown = (e: MouseEvent) => {
+      if (isEditableTarget(e.target)) return;
+      const m = MOUSE_BTN_TO_SC[e.button];
+      if (!m) return;
+      pressLiveKbmKey('mouse1', m.ctrl, m.label);
+    };
+
+    const onMouseUp = (e: MouseEvent) => {
+      const m = MOUSE_BTN_TO_SC[e.button];
+      if (!m) return;
+      releaseLiveKbmKey('mouse1', m.ctrl);
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (isEditableTarget(e.target) || e.deltaY === 0) return;
+      if (e.deltaY < 0) {
+        pressLiveKbmKey('mouse1', 'mwheel_up', 'Mouse Wheel Up', 350);
+      } else {
+        pressLiveKbmKey('mouse1', 'mwheel_down', 'Mouse Wheel Down', 350);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('wheel', onWheel, { passive: true });
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('wheel', onWheel);
+    };
+  }, [liveUsbEnabled, pressLiveKbmKey, releaseLiveKbmKey]);
 
   // Keyboard shortcuts: Ctrl+Z, Ctrl+Y, Escape
   useEffect(() => {

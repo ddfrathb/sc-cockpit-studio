@@ -46,7 +46,9 @@ export const ControlNode: React.FC<{
   } = useCockpitStore();
 
   const key = `${js}_${ctrl}`;
-  const isLivePressed = useCockpitStore((s) => s.liveActiveKeys.includes(key));
+  const isLivePressed = useCockpitStore(
+    (s) => s.liveActiveKeys.includes(key) || s.liveKbmActiveKeys.includes(key)
+  );
   const isSelected = selectedKey === key;
   const q = searchQuery.trim().toLowerCase();
   const [hoverAnchor, setHoverAnchor] = useState<TooltipAnchorRect | null>(null);

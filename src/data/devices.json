@@ -805,7 +805,7 @@
             "role": "left_top_hat_up"
           },
           {
-            "ctrl": "button10",
+            "ctrl": "button12",
             "label": "Left",
             "pos": "left",
             "role": "left_top_hat_left"
@@ -817,7 +817,7 @@
             "role": "left_top_hat_press"
           },
           {
-            "ctrl": "button12",
+            "ctrl": "button10",
             "label": "Right",
             "pos": "right",
             "role": "left_top_hat_right"
@@ -836,19 +836,19 @@
         "layout": "row3",
         "controls": [
           {
-            "ctrl": "button28",
-            "label": "Fwd",
+            "ctrl": "button29",
+            "label": "Up",
             "role": "left_side_fwd"
           },
           {
-            "ctrl": "button29",
-            "label": "Back",
-            "role": "left_side_back"
+            "ctrl": "button28",
+            "label": "Press",
+            "role": "left_side_press"
           },
           {
             "ctrl": "button30",
-            "label": "Press",
-            "role": "left_side_press"
+            "label": "Down",
+            "role": "left_side_back"
           }
         ]
       },
@@ -1193,19 +1193,19 @@
         "layout": "row3",
         "controls": [
           {
-            "ctrl": "button28",
-            "label": "Fwd",
+            "ctrl": "button29",
+            "label": "Up",
             "role": "right_side_fwd"
           },
           {
-            "ctrl": "button29",
-            "label": "Back",
-            "role": "right_side_back"
+            "ctrl": "button28",
+            "label": "Press",
+            "role": "right_side_press"
           },
           {
             "ctrl": "button30",
-            "label": "Press",
-            "role": "right_side_press"
+            "label": "Down",
+            "role": "right_side_back"
           }
         ]
       },
@@ -1314,7 +1314,7 @@
             "role": "right_mid_hat_up"
           },
           {
-            "ctrl": "button18",
+            "ctrl": "button16",
             "label": "Left",
             "pos": "left",
             "role": "right_mid_hat_left"
@@ -1326,7 +1326,7 @@
             "role": "right_mid_hat_press"
           },
           {
-            "ctrl": "button16",
+            "ctrl": "button18",
             "label": "Right",
             "pos": "right",
             "role": "right_mid_hat_right"
