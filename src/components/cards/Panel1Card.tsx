@@ -39,26 +39,10 @@ export const PANEL1_ZONES: Panel1Zone[] = [
     ],
   },
   {
-    id: 'b712',
-    title: 'LED Pushbuttons (B7–B12)',
-    column: 'left',
-    layout: 'row2',
-    controls: [
-      { ctrl: 'button7', label: 'B7' },
-      { ctrl: 'button8', label: 'B8' },
-      { ctrl: 'button9', label: 'B9' },
-      { ctrl: 'button10', label: 'B10' },
-      { ctrl: 'button11', label: 'B11' },
-      { ctrl: 'button12', label: 'B12' },
-    ],
-  },
-
-  // ==================== RIGHT COLUMN ====================
-  {
     id: 'b16',
     title: 'LED Pushbuttons (B1–B6)',
-    column: 'right',
-    layout: 'row3',
+    column: 'left',
+    layout: 'row2',
     controls: [
       { ctrl: 'button1', label: 'B1' },
       { ctrl: 'button2', label: 'B2' },
@@ -66,6 +50,22 @@ export const PANEL1_ZONES: Panel1Zone[] = [
       { ctrl: 'button4', label: 'B4' },
       { ctrl: 'button5', label: 'B5' },
       { ctrl: 'button6', label: 'B6' },
+    ],
+  },
+
+  // ==================== RIGHT COLUMN ====================
+  {
+    id: 'b712',
+    title: 'LED Pushbuttons (B7–B12)',
+    column: 'right',
+    layout: 'row3',
+    controls: [
+      { ctrl: 'button7', label: 'B7' },
+      { ctrl: 'button8', label: 'B8' },
+      { ctrl: 'button9', label: 'B9' },
+      { ctrl: 'button10', label: 'B10' },
+      { ctrl: 'button11', label: 'B11' },
+      { ctrl: 'button12', label: 'B12' },
     ],
   },
   {
