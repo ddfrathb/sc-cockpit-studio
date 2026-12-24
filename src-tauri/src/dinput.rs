@@ -279,7 +279,7 @@ mod platform {
 
         let hwnd = GetDesktopWindow();
         let mut objs = build_joystate2_objects();
-        let data_format = DIDATAFORMAT {
+        let mut data_format = DIDATAFORMAT {
             dwSize: size_of::<DIDATAFORMAT>() as u32,
             dwObjSize: size_of::<DIOBJECTDATAFORMAT>() as u32,
             dwFlags: DIDF_ABSAXIS,
@@ -288,7 +288,7 @@ mod platform {
             rgodf: objs.as_mut_ptr(),
         };
 
-        let prop_range = DIPROPRANGE {
+        let mut prop_range = DIPROPRANGE {
             diph: DIPROPHEADER {
                 dwSize: size_of::<DIPROPRANGE>() as u32,
                 dwHeaderSize: size_of::<DIPROPHEADER>() as u32,
@@ -314,11 +314,11 @@ mod platform {
                 continue;
             };
 
-            if device.SetDataFormat(&data_format).is_err() {
+            if device.SetDataFormat(&mut data_format).is_err() {
                 continue;
             }
             let _ = device.SetCooperativeLevel(hwnd, DISCL_BACKGROUND | DISCL_NONEXCLUSIVE);
-            let _ = device.SetProperty(diprop_range_guid, &prop_range.diph);
+            let _ = device.SetProperty(diprop_range_guid, &mut prop_range.diph);
 
             let mut caps = DIDEVCAPS::default();
             caps.dwSize = size_of::<DIDEVCAPS>() as u32;
