@@ -43,6 +43,8 @@ export const SetupDrawer: React.FC = () => {
     addRigSlot,
     removeRigSlot,
     learnedControls,
+    customizedDevices,
+    setDeviceCustomized,
     exportDeviceMap,
     importDeviceMapText,
     resetLearnedControls,
@@ -748,6 +750,25 @@ export const SetupDrawer: React.FC = () => {
                         </option>
                       ))}
                     </select>
+                    {/^js\d+$/i.test(sl.js) && (
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontSize: 11,
+                          color: 'var(--muted)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(customizedDevices[sl.templateId])}
+                          onChange={(e) => setDeviceCustomized(sl.templateId, e.target.checked)}
+                        />
+                        <span>I customized this device&apos;s buttons</span>
+                      </label>
+                    )}
                   </div>
                 ))}
               </div>

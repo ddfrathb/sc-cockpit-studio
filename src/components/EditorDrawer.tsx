@@ -58,6 +58,8 @@ export const EditorDrawer: React.FC = () => {
     removeBindingFromControl,
     assignUnmappedToControl,
     learnedControls,
+    customizedDevices,
+    setDeviceCustomized,
     seenLiveKeys,
     learningTarget,
     armLearnControl,
@@ -108,10 +110,12 @@ export const EditorDrawer: React.FC = () => {
   const defaultCtrl = ctrlInfo?.ctrl || ctrl;
   const isAxisControl = Boolean(cluster?.isAxisGroup);
   const isUsbDevice = /^js\d+$/i.test(js);
+  const isDeviceCustomized = Boolean(tmpl && customizedDevices[tmpl.id]);
   const templateLearnedCount = tmpl ? Object.keys(learnedControls[tmpl.id] || {}).length : 0;
   const isLearnedCtrl = Boolean(tmpl && learnedControls[tmpl.id]?.[defaultCtrl]);
   const isSeenLive = Boolean(seenLiveKeys[`${js}_${ctrl}`]);
   const showUnverified =
+    isDeviceCustomized &&
     (ctrlInfo as (DeviceControl & { verified?: boolean }) | undefined)?.verified === false &&
     !isLearnedCtrl &&
     !isSeenLive;
@@ -321,7 +325,7 @@ export const EditorDrawer: React.FC = () => {
 
         {/* Quick Toolbar */}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {isUsbDevice && (
+          {isUsbDevice && isDeviceCustomized && (
             <button
               className={`btn btn-sm ${isArmedHere ? 'btn-green' : 'btn-amber'}`}
               onClick={() =>
@@ -357,6 +361,28 @@ export const EditorDrawer: React.FC = () => {
             Deselect
           </button>
         </div>
+
+        {/* Opt-in Per-Device Custom Button Numbering Toggle */}
+        {isUsbDevice && tmpl && (
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 7,
+              fontSize: 11,
+              color: 'var(--muted)',
+              cursor: 'pointer',
+              padding: '4px 2px',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={isDeviceCustomized}
+              onChange={(e) => setDeviceCustomized(tmpl.id, e.target.checked)}
+            />
+            <span>I customized this device&apos;s buttons (enable Learn &amp; unverified hints)</span>
+          </label>
+        )}
 
         {/* Currently Bound Actions + ActivationMode & Explicit SC Unbind */}
         <div>

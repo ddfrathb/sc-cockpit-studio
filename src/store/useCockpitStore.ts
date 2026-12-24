@@ -61,6 +61,31 @@ const LS_KEY = 'sc_cockpit_studio_v1_prefs';
 const LS_SNAPSHOT_KEY = 'sc_cockpit_studio_v1_snapshot';
 const LS_PERSONAL_PRESETS_KEY = 'sc_cockpit_studio_v1_personal_presets';
 const LS_LEARNED_CONTROLS_KEY = 'sc_cockpit_studio_v1_learned_controls';
+const LS_CUSTOMIZED_DEVICES_KEY = 'sc_cockpit_studio_v1_customized_devices';
+
+function loadCustomizedDevices(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(LS_CUSTOMIZED_DEVICES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const out: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (v === true) out[k] = true;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function persistCustomizedDevices(map: Record<string, boolean>): void {
+  try {
+    localStorage.setItem(LS_CUSTOMIZED_DEVICES_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export type LearnedControlMap = Record<string, Record<string, string>>;
 
@@ -360,6 +385,7 @@ export interface CockpitState {
 
   // Per-template learned physical control overrides (localStorage only) & Learn mode
   learnedControls: LearnedControlMap;
+  customizedDevices: Record<string, boolean>;
   seenLiveKeys: Record<string, boolean>;
   learningTarget: LearningTarget | null;
   pendingDeviceMapImport: SccsDeviceMap | null;
@@ -494,6 +520,7 @@ export interface CockpitState {
   releaseLiveKbmKey: (js: string, ctrl: string) => void;
 
   // Learn Buttons mode & Shareable Device Map actions
+  setDeviceCustomized: (templateId: string, customized: boolean) => void;
   armLearnControl: (js: string, defaultCtrl: string, label: string, isAxis?: boolean) => void;
   cancelLearnControl: () => void;
   completeLearnControl: (realCtrl: string) => void;
@@ -506,6 +533,7 @@ export interface CockpitState {
 
 const initialPersonalPresets = typeof window !== 'undefined' ? loadPersonalPresets() : [];
 const initialLearnedControls = typeof window !== 'undefined' ? loadLearnedControls() : {};
+const initialCustomizedDevices = typeof window !== 'undefined' ? loadCustomizedDevices() : {};
 const initialPersonalProfiles = initialPersonalPresets.map(personalPresetToProfile);
 const initialProfiles = [...initialPersonalProfiles, ...buildStarterManagedList()];
 const defaultProfile = initialProfiles.find((p) => p.id === startersJson.defaultProfileId) || initialProfiles[0];
@@ -639,6 +667,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     liveGamepadOverrides: {},
 
     learnedControls: initialLearnedControls,
+    customizedDevices: initialCustomizedDevices,
     seenLiveKeys: {},
     learningTarget: null,
     pendingDeviceMapImport: null,
@@ -1105,6 +1134,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         cardLayouts: s.cardLayouts,
         savedLayouts: s.savedLayouts,
         learnedControls: s.learnedControls,
+        customizedDevices: s.customizedDevices,
       };
       triggerFileDownload(`${safe}.cockpit.json`, JSON.stringify(bundle, null, 2), 'application/json');
       get().showToast(`💾 Exported Cockpit Bundle (${safe}.cockpit.json — keybinds + devices + desk layout)`, 'success');
@@ -1122,6 +1152,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           cardLayouts?: Record<string, CardLayout>;
           savedLayouts?: SavedLayoutPreset[];
           learnedControls?: LearnedControlMap;
+          customizedDevices?: Record<string, boolean>;
         };
         if (parsed.format !== 'sccs_cockpit_bundle' || !Array.isArray(parsed.rigSlots) || !Array.isArray(parsed.bindings)) {
           get().showToast(`"${fileName}" is not a valid .cockpit.json bundle.`, 'warn');
@@ -1152,6 +1183,14 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           }
           persistLearnedControls(mergedLearned);
           set({ learnedControls: mergedLearned });
+        }
+        if (parsed.customizedDevices && typeof parsed.customizedDevices === 'object' && !Array.isArray(parsed.customizedDevices)) {
+          const mergedCustom: Record<string, boolean> = { ...get().customizedDevices };
+          for (const [tid, flag] of Object.entries(parsed.customizedDevices)) {
+            if (flag === true) mergedCustom[tid] = true;
+          }
+          persistCustomizedDevices(mergedCustom);
+          set({ customizedDevices: mergedCustom });
         }
         set((s) => ({
           managedProfiles: [newProf, ...s.managedProfiles],
@@ -1911,6 +1950,18 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
       }
     },
 
+    setDeviceCustomized: (templateId, customized) => {
+      const s = get();
+      const next: Record<string, boolean> = { ...s.customizedDevices };
+      if (customized) next[templateId] = true;
+      else delete next[templateId];
+      persistCustomizedDevices(next);
+      set({
+        customizedDevices: next,
+        ...(!customized && s.learningTarget?.templateId === templateId ? { learningTarget: null } : {}),
+      });
+    },
+
     armLearnControl: (js, defaultCtrl, label, isAxis = false) => {
       const s = get();
       const slot = s.rigSlots.find((sl) => sl.js === js);
@@ -2041,8 +2092,11 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         'replace'
       );
       persistLearnedControls(applied.learnedControls);
+      const nextCustom = { ...s.customizedDevices, [res.data.templateId]: true };
+      persistCustomizedDevices(nextCustom);
       set({
         learnedControls: applied.learnedControls,
+        customizedDevices: nextCustom,
         bindings: applied.bindings,
         pendingDeviceMapImport: null,
       });
@@ -2068,8 +2122,11 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         mode
       );
       persistLearnedControls(applied.learnedControls);
+      const nextCustom = { ...s.customizedDevices, [pending.templateId]: true };
+      persistCustomizedDevices(nextCustom);
       set({
         learnedControls: applied.learnedControls,
+        customizedDevices: nextCustom,
         bindings: applied.bindings,
         pendingDeviceMapImport: null,
       });

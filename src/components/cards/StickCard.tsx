@@ -36,8 +36,9 @@ export const ControlNode: React.FC<{
   guardedLift?: boolean;
   verified?: boolean;
   isLearned?: boolean;
+  deviceCustomized?: boolean;
   onHover?: (on: boolean) => void;
-}> = ({ js, ctrl, label, bindings, guardedLift, verified, isLearned, onHover }) => {
+}> = ({ js, ctrl, label, bindings, guardedLift, verified, isLearned, deviceCustomized, onHover }) => {
   const {
     bindings: allBindings,
     selectedKey,
@@ -58,7 +59,7 @@ export const ControlNode: React.FC<{
   const liveUsbEnabled = useCockpitStore((s) => s.liveUsbEnabled);
   const liveAxisVal = useCockpitStore((s) => (isAnalogAxis ? s.liveAxisValues[key] : undefined));
   const liveUsbBackend = useCockpitStore((s) => s.liveUsbBackend);
-  const showUnverified = verified === false && !isLearned && !isSeenLive;
+  const showUnverified = Boolean(deviceCustomized) && verified === false && !isLearned && !isSeenLive;
   const isSelected = selectedKey === key;
   const q = searchQuery.trim().toLowerCase();
   const [hoverAnchor, setHoverAnchor] = useState<TooltipAnchorRect | null>(null);
@@ -287,7 +288,8 @@ export const ControlNode: React.FC<{
 };
 
 export const StickCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ slot, tmpl }) => {
-  const { bindings, selectedKey, selectControl, learnedControls } = useCockpitStore();
+  const { bindings, selectedKey, selectControl, learnedControls, customizedDevices } = useCockpitStore();
+  const isDeviceCustomized = Boolean(customizedDevices[tmpl.id]);
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
 
@@ -318,6 +320,7 @@ export const StickCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ s
           label={c.label}
           verified={(c as DeviceControl & { verified?: boolean }).verified}
           isLearned={isLearned}
+          deviceCustomized={isDeviceCustomized}
           bindings={byCtrl.get(effectiveCtrl) || []}
           onHover={(on) => {
             setHoveredPinId(on ? pinId : null);
@@ -427,6 +430,7 @@ export const StickCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ s
                   label={a.label}
                   verified={(a as DeviceControl & { verified?: boolean }).verified}
                   isLearned={isLearned}
+                  deviceCustomized={isDeviceCustomized}
                   bindings={byCtrl.get(effectiveCtrl) || []}
                 />
               );

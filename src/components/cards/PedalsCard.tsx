@@ -5,7 +5,8 @@ import { DeviceCardFrame } from './DeviceCardFrame';
 import { ControlNode } from './StickCard';
 
 export const PedalsCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ slot, tmpl }) => {
-  const { bindings, learnedControls } = useCockpitStore();
+  const { bindings, learnedControls, customizedDevices } = useCockpitStore();
+  const isDeviceCustomized = Boolean(customizedDevices[tmpl.id]);
 
   const byCtrl = useMemo(() => {
     const m = new Map<string, Binding[]>();
@@ -44,6 +45,7 @@ export const PedalsCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ 
                 label={a.label}
                 verified={(a as { verified?: boolean }).verified}
                 isLearned={isLearned}
+                deviceCustomized={isDeviceCustomized}
                 bindings={byCtrl.get(effectiveCtrl) || []}
               />
             );
