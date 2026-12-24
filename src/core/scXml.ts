@@ -268,15 +268,18 @@ export function parseScXml(
 
   // Merge non-conflicting SC 5.0 default keyboard/mouse reference binds
   if (includeKbmDevices && defaultKbmBindings.length > 0) {
-    const boundKbMouse = new Set(
+    // A default is skipped only when the user already binds the same key within the same
+    // actionmap (true conflict) or explicitly unbound that action. Defaults from different
+    // actionmaps (e.g. Flight + FPS on mouse1) are all merged so one key can show both.
+    const boundKeyAction = new Set(
       bindings
         .filter((b) => (b.js === 'kb1' || b.js === 'mouse1') && !b.unbind)
-        .map((b) => `${b.js}_${b.rawCtrl || b.ctrl}`)
+        .map((b) => `${b.js}_${b.rawCtrl || b.ctrl}::${b.actionMap}`)
     );
     for (const def of defaultKbmBindings) {
-      const key = `${def.js}_${def.rawCtrl || def.ctrl}`;
+      const key = `${def.js}_${def.rawCtrl || def.ctrl}::${def.actionMap}`;
       const unbindKey = `${def.js}::${def.actionMap}::${def.action}`;
-      if (!boundKbMouse.has(key) && !explicitUnboundActions.has(unbindKey)) {
+      if (!boundKeyAction.has(key) && !explicitUnboundActions.has(unbindKey)) {
         bindings.push({ ...def, isDefault: true });
       }
     }

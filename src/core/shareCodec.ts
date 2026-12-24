@@ -252,15 +252,15 @@ export function decodeShareProfile(
 
   // Optionally merge non-conflicting default KB/M reference binds
   if (defaultKbmBindings.length > 0) {
-    const boundKbMouse = new Set(
+    const boundKeyAction = new Set(
       bindings
         .filter((b) => (b.js === 'kb1' || b.js === 'mouse1') && !b.unbind)
-        .map((b) => `${b.js}_${b.rawCtrl || b.ctrl}`)
+        .map((b) => `${b.js}_${b.rawCtrl || b.ctrl}::${b.actionMap}`)
     );
     for (const def of defaultKbmBindings) {
-      const key = `${def.js}_${def.rawCtrl || def.ctrl}`;
+      const key = `${def.js}_${def.rawCtrl || def.ctrl}::${def.actionMap}`;
       const unbindKey = `${def.js}::${def.actionMap}::${def.action}`;
-      if (!boundKbMouse.has(key) && !explicitUnboundActions.has(unbindKey)) {
+      if (!boundKeyAction.has(key) && !explicitUnboundActions.has(unbindKey)) {
         bindings.push({ ...def, isDefault: true });
       }
     }

@@ -178,12 +178,17 @@ interface OriginalSnapshot {
 
 function mergeWithDefaultKbm(bindings: Binding[]): Binding[] {
   const existingKeys = new Set(
-    bindings.filter((b) => b.js === 'kb1' || b.js === 'mouse1').map((b) => `${b.js}_${b.rawCtrl || b.ctrl}`)
+    bindings
+      .filter((b) => b.js === 'kb1' || b.js === 'mouse1')
+      .map((b) => `${b.js}_${b.rawCtrl || b.ctrl}_${b.actionMap}_${b.action}`)
   );
   const out = bindings.map((b) => ({ ...b }));
   for (const d of DEFAULT_KBM) {
-    const k = `${d.js}_${d.rawCtrl || d.ctrl}`;
-    if (!existingKeys.has(k)) out.push({ ...d, isDefault: true });
+    const k = `${d.js}_${d.rawCtrl || d.ctrl}_${d.actionMap}_${d.action}`;
+    if (!existingKeys.has(k)) {
+      existingKeys.add(k);
+      out.push({ ...d, isDefault: true });
+    }
   }
   return out;
 }

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { Binding, DeviceTemplate, RigSlot } from '../../types/cockpit';
 import { getCachedConflicts, useCockpitStore } from '../../store/useCockpitStore';
-import { G915X_ROWS, KB_MODIFIERS, KB_MODES } from '../../core/keyboardLayout';
+import { G915X_ROWS, KB_MODIFIERS, KB_MODES, matchesInputMode } from '../../core/keyboardLayout';
 import { HoverTooltip, type TooltipAnchorRect } from '../HoverTooltip';
 import { DeviceCardFrame } from './DeviceCardFrame';
 
@@ -16,12 +16,7 @@ function getModColor(mod: string): string {
 }
 
 function matchesKbMode(b: Binding, modeFilter: string): boolean {
-  if (modeFilter === 'all') return true;
-  const hay = `${b.mode} ${b.category} ${b.actionMap}`.toLowerCase();
-  if (modeFilter === 'flight') return hay.includes('flight') || hay.includes('spaceship') || hay.includes('scm') || hay.includes('nav');
-  if (modeFilter === 'fps') return hay.includes('fps') || hay.includes('player') || hay.includes('eva') || hay.includes('ground');
-  if (modeFilter === 'turret') return hay.includes('turret');
-  return true;
+  return matchesInputMode(b, modeFilter);
 }
 
 export const KeyboardG915XCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ slot, tmpl }) => {

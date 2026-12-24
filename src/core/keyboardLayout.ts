@@ -132,4 +132,18 @@ export const KB_MODES = [
   { id: 'flight', label: 'Flight' },
   { id: 'fps', label: 'FPS / EVA' },
   { id: 'turret', label: 'Turret' },
+  { id: 'ground', label: 'Ground' },
 ] as const;
+
+export function matchesInputMode(
+  b: { mode: string; category: string; actionMap: string },
+  modeFilter: string
+): boolean {
+  if (modeFilter === 'all') return true;
+  const hay = `${b.mode} ${b.category} ${b.actionMap}`.toLowerCase();
+  if (modeFilter === 'flight') return hay.includes('flight') || hay.includes('spaceship') || hay.includes('scm') || hay.includes('nav');
+  if (modeFilter === 'fps') return hay.includes('fps') || hay.includes('player') || hay.includes('eva');
+  if (modeFilter === 'turret') return hay.includes('turret');
+  if (modeFilter === 'ground') return hay.includes('ground') || hay.includes('vehicle');
+  return true;
+}

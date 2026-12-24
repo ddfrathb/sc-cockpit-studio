@@ -4,6 +4,7 @@ import { useCockpitStore } from '../../store/useCockpitStore';
 import { G502X_SVG } from '../../core/g502xSvg';
 import { DeviceCardFrame } from './DeviceCardFrame';
 import { ControlNode } from './StickCard';
+import { KB_MODES, matchesInputMode } from '../../core/keyboardLayout';
 
 const GENERIC_MOUSE_SVG = `<svg viewBox="0 0 180 280" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;display:block;filter:drop-shadow(0 10px 18px rgba(0,0,0,0.65));">
   <defs>
@@ -30,24 +31,36 @@ const GENERIC_MOUSE_SVG = `<svg viewBox="0 0 180 280" xmlns="http://www.w3.org/2
 </svg>`;
 
 export const MouseG502XCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ slot, tmpl }) => {
-  const { bindings, selectedKey } = useCockpitStore();
+  const { bindings, selectedKey, kbModeFilter, setKbModeFilter } = useCockpitStore();
   const [hlGroup, setHlGroup] = useState<string | null>(null);
 
   const byCtrl = useMemo(() => {
     const m = new Map<string, Binding[]>();
     for (const b of bindings) {
       if (b.js !== slot.js || b.unbind) continue;
+      if (!matchesInputMode(b, kbModeFilter)) continue;
       if (!m.has(b.ctrl)) m.set(b.ctrl, []);
       m.get(b.ctrl)!.push(b);
     }
     return m;
-  }, [bindings, slot.js]);
+  }, [bindings, slot.js, kbModeFilter]);
 
   const groups = [...(tmpl.outerGroups || []), ...(tmpl.innerGroups || [])];
   const mouseSvg = tmpl.id === 'logitech_g502x' ? G502X_SVG : GENERIC_MOUSE_SVG;
 
   return (
     <DeviceCardFrame slot={slot} tmpl={tmpl}>
+      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', padding: '8px 10px 0' }}>
+        {KB_MODES.map((m) => (
+          <button
+            key={m.id}
+            className={`chip ${kbModeFilter === m.id ? 'active' : ''}`}
+            onClick={() => setKbModeFilter(m.id)}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
       <div className="mouse-grid">
         <div className="mouse-svg-wrap">
           <div dangerouslySetInnerHTML={{ __html: mouseSvg }} style={{ width: '100%', height: '100%' }} />
@@ -71,6 +84,22 @@ export const MouseG502XCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> =
         </div>
 
         <div className="ctrl-stack">
+          {(tmpl.axes || []).length > 0 && (
+            <div className="ctrl-group">
+              <div className="ctrl-group-title">Mouse Movement (Look / Pitch / Yaw)</div>
+              <div className="ctrl-row2">
+                {(tmpl.axes || []).map((a) => (
+                  <ControlNode
+                    key={a.ctrl}
+                    js={slot.js}
+                    ctrl={a.ctrl}
+                    label={a.label}
+                    bindings={byCtrl.get(a.ctrl) || []}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
           {groups.map((g) => (
             <div
               key={g.id}

@@ -543,6 +543,27 @@ describe('Star Citizen 5.0 DOM-preserving XML engine', () => {
     expect(parsed.rigSlots.some((s) => s.templateId.startsWith('vkb_'))).toBe(false);
   });
 
+  it('merges ALL non-conflicting default KB/M binds so one mouse button carries Flight + FPS defaults', () => {
+    const mk = (ctrl: string, actionMap: string, action: string, mode: string): Binding => ({
+      js: 'mouse1', ctrl, rawCtrl: ctrl, actionMap, action, name: action, category: 'Weapons', mode, isDefault: true,
+    });
+    const defaults = [
+      mk('mouse1', 'player', 'attack1', 'Ground/EVA'),
+      mk('mouse1', 'spaceship_weapons', 'v_weapon_preset_attack', 'Combat'),
+      mk('mouse2', 'player', 'zoom', 'Ground/EVA'),
+      mk('mouse2', 'spaceship_weapons', 'v_weapon_preset_fire_guns1', 'Combat'),
+    ];
+    const xml = `<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="t">
+      <actionmap name="spaceship_weapons"><action name="v_attack1_group1"><rebind input="mouse2"/></action></actionmap>
+    </ActionMaps>`;
+    const parsed = parseScXml(xml, DEVICES, CATALOG, defaults, true);
+    const m1 = parsed.bindings.filter((b) => b.js === 'mouse1' && b.ctrl === 'mouse1' && b.isDefault);
+    expect(m1.map((b) => b.actionMap).sort()).toEqual(['player', 'spaceship_weapons']);
+    // User's own spaceship_weapons bind on mouse2 suppresses the conflicting same-actionmap default only
+    const m2 = parsed.bindings.filter((b) => b.ctrl === 'mouse2' && b.isDefault);
+    expect(m2.map((b) => b.actionMap)).toEqual(['player']);
+  });
+
   it('validates active file safety, duplicates, and conflicts', () => {
     const issues = validateScExport(
       [
