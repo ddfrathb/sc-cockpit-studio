@@ -8,7 +8,7 @@ export interface Panel1Zone {
   id: string;
   title: string;
   column: 'left' | 'right';
-  layout: 'row2' | 'row3' | 'guarded2' | 'toggles6' | 'encoders3';
+  layout: 'row2' | 'row3' | 'guarded2' | 'rockers2' | 'toggles6' | 'encoders3';
   controls: DeviceControl[];
 }
 
@@ -30,7 +30,7 @@ export const PANEL1_ZONES: Panel1Zone[] = [
     id: 't34',
     title: 'Upper Rockers (T3 / T4)',
     column: 'left',
-    layout: 'row2',
+    layout: 'rockers2',
     controls: [
       { ctrl: 'button17', label: '◀ T3 Left' },
       { ctrl: 'button18', label: '▶ T3 Right' },
@@ -158,6 +158,34 @@ export const Panel1Card: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ 
                 ctrl={dn.ctrl}
                 label={dn.label}
                 bindings={byCtrl.get(dn.ctrl) || []}
+              />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (z.layout === 'rockers2') {
+      // Side-by-side T3 | T4 columns directly beneath T1 | T2
+      const pairs: [DeviceControl, DeviceControl][] = [];
+      for (let i = 0; i < z.controls.length; i += 2) {
+        pairs.push([z.controls[i], z.controls[i + 1]]);
+      }
+      return (
+        <div className="ctrl-row2" style={{ gap: 6 }}>
+          {pairs.map(([leftCtrl, rightCtrl]) => (
+            <div key={leftCtrl.ctrl} className="ctrl-stack" style={{ gap: 4 }}>
+              <ControlNode
+                js={slot.js}
+                ctrl={leftCtrl.ctrl}
+                label={leftCtrl.label}
+                bindings={byCtrl.get(leftCtrl.ctrl) || []}
+              />
+              <ControlNode
+                js={slot.js}
+                ctrl={rightCtrl.ctrl}
+                label={rightCtrl.label}
+                bindings={byCtrl.get(rightCtrl.ctrl) || []}
               />
             </div>
           ))}
