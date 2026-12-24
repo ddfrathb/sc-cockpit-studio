@@ -19,10 +19,18 @@ export const SetupDrawer: React.FC = () => {
     discoveredInstalls,
     availableChannels,
     activeChannel,
+    scFolderScanState,
+    lastScannedAt,
+    scannedFileCount,
     connectGameFolder,
     selectInstallRoot,
     switchChannel,
+    rescanConnectedFolder,
     openGameFolder,
+    exportCockpitBundle,
+    importCockpitBundleText,
+    layoutMode,
+    setWizardOpen,
     rigPresets,
     rigSlots,
     devices,
@@ -45,6 +53,7 @@ export const SetupDrawer: React.FC = () => {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameVal, setRenameVal] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const bundleFileRef = useRef<HTMLInputElement>(null);
 
   // Live diff summary vs Original Snapshot
   const diffStats = useMemo(() => {
@@ -70,6 +79,16 @@ export const SetupDrawer: React.FC = () => {
   const curRigSig = rigSlots.map((s) => s.templateId).sort().join('|');
   const hasJs1AndJs2 = rigSlots.some((s) => s.js === 'js1') && rigSlots.some((s) => s.js === 'js2');
   const myProfiles = managedProfiles.filter((p) => p.sourceType !== 'starter' || p.id === activeProfileId);
+  const activeProf = managedProfiles.find((p) => p.id === activeProfileId);
+  const customBindCount = bindings.filter((b) => !b.isDefault).length;
+  const layoutModeLabel =
+    layoutMode === 'physical'
+      ? 'Full Physical Desk'
+      : layoutMode === 'cols2'
+        ? '2 Columns'
+        : layoutMode === 'cols3'
+          ? '3 Columns'
+          : 'Custom Desk';
 
   return (
     <div className="setup-backdrop" onClick={() => setSetupDrawerTab(null)}>
@@ -90,7 +109,7 @@ export const SetupDrawer: React.FC = () => {
         <div style={{ display: 'flex', gap: 6, padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
           {(
             [
-              ['xmls', `📁 My Profile & SC Folder (${myProfiles.length})`],
+              ['xmls', `📁 Cockpit & SC Folder (${myProfiles.length})`],
               ['rig', `🎛️ Hardware Rig (${rigSlots.length})`],
               ['log', `📜 Change Log (${changeLog.length})`],
             ] as const
@@ -106,9 +125,156 @@ export const SetupDrawer: React.FC = () => {
         </div>
 
         <div className="drawer-body">
-          {/* TAB 1: GAME XMLS & FOLDER CONNECTION */}
+          {/* TAB 1: UNIFIED COCKPIT PROFILE & SC FOLDER */}
           {setupDrawerTab === 'xmls' && (
             <>
+              {/* 3-Pillar Cockpit Status Card */}
+              <div
+                style={{
+                  background: 'rgba(15, 23, 42, 0.92)',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  borderRadius: 12,
+                  padding: 11,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                  <span className="ctrl-group-title" style={{ margin: 0 }}>
+                    🚀 Unified Cockpit Status
+                  </span>
+                  <div style={{ display: 'flex', gap: 5 }}>
+                    <button
+                      className="btn btn-sm"
+                      onClick={exportCockpitBundle}
+                      title="Save Keybinds + Devices/Desk Layout + Profile metadata into one .cockpit.json file"
+                    >
+                      💾 Save Bundle
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      onClick={() => bundleFileRef.current?.click()}
+                      title="Restore a saved .cockpit.json bundle (keybinds + devices + layout)"
+                    >
+                      📥 Load Bundle
+                    </button>
+                    <input
+                      ref={bundleFileRef}
+                      type="file"
+                      accept=".json,.cockpit.json"
+                      style={{ display: 'none' }}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        importCockpitBundleText(f.name, await f.text());
+                        e.target.value = '';
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6, fontSize: 11.5 }}>
+                  {/* Pillar 1: Keybinds */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      background: 'rgba(6, 11, 22, 0.72)',
+                      border: '1px solid rgba(148, 163, 184, 0.16)',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700 }}>1. Keybinds: {activeProf?.label || 'My Cockpit'}</div>
+                      <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>
+                        {customBindCount} custom binds • {activeProf?.dirty ? '● Unsaved edits' : '✓ Clean'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Pillar 2: Devices & Layout */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      background: 'rgba(6, 11, 22, 0.72)',
+                      border: '1px solid rgba(148, 163, 184, 0.16)',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700 }}>
+                        2. Devices &amp; Layout: {rigSlots.length} devices • {layoutModeLabel}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>
+                        Auto-saved locally on every change
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => {
+                          setSetupDrawerTab(null);
+                          setWizardOpen(true);
+                        }}
+                      >
+                        ✨ Layout
+                      </button>
+                      <button className="btn btn-sm" onClick={() => setSetupDrawerTab('rig')}>
+                        🎛️ Rig
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Pillar 3: SC Folder & Scan Status */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      padding: '6px 8px',
+                      borderRadius: 8,
+                      background: 'rgba(6, 11, 22, 0.72)',
+                      border: '1px solid rgba(148, 163, 184, 0.16)',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700 }}>
+                        3. SC Folder:{' '}
+                        {scFolderScanState === 'scanning'
+                          ? '🔄 Scanning…'
+                          : scFolderScanState === 'scanned' && connectedFolderName
+                            ? `🟢 Connected & Scanned: ${connectedFolderName} (${activeChannel}) — ${scannedFileCount} XML file(s) found`
+                            : scFolderScanState === 'empty' && connectedFolderName
+                              ? `🟡 Connected — No XML files found in ${activeChannel}`
+                              : '⚪ Not Connected — No SC files scanned yet'}
+                      </div>
+                      {lastScannedAt && connectedFolderName && (
+                        <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>Last scanned at {lastScannedAt}</div>
+                      )}
+                    </div>
+                    {connectedFolderName && (
+                      <button
+                        className="btn btn-sm"
+                        disabled={scFolderScanState === 'scanning'}
+                        onClick={() => void rescanConnectedFolder()}
+                        title="Re-scan the connected Star Citizen folder for updated XML files"
+                      >
+                        ↻ Rescan
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <div
                 style={{
                   background: localBridgeAvailable
@@ -141,10 +307,39 @@ export const SetupDrawer: React.FC = () => {
                     </>
                   ) : (
                     <>
-                      Pick your StarCitizen folder (or drag-and-drop any <code>.xml</code> anywhere on the app), or use
-                      the Windows Desktop App for zero-prompt auto-detection across all drives.
+                      Connect your Star Citizen folder to scan <code>actionmaps.xml</code> &amp; exports and save directly with automatic <code>.bak</code> backups.
                     </>
                   )}
+                </div>
+
+                {/* Crystal-Clear SC Folder Picker Guide */}
+                <div
+                  style={{
+                    padding: '8px 9px',
+                    borderRadius: 8,
+                    background: 'rgba(5, 9, 18, 0.72)',
+                    border: '1px solid rgba(56, 189, 248, 0.22)',
+                    fontSize: 11,
+                    lineHeight: 1.45,
+                    color: '#cbd5e1',
+                    marginBottom: 8,
+                  }}
+                >
+                  <div style={{ fontWeight: 800, color: '#7dd3fc', marginBottom: 3 }}>
+                    💡 How to Pick Your Star Citizen Folder
+                  </div>
+                  <div>
+                    Typical path: <code>C:\Program Files\Roberts Space Industries\StarCitizen</code>{' '}
+                    <span style={{ color: 'var(--muted)' }}>(or your custom drive, e.g. <code>D:\...\StarCitizen</code>)</span>
+                  </div>
+                  <div style={{ marginTop: 3 }}>
+                    Select your <b>StarCitizen</b> folder (or <b>LIVE</b> / <b>PTU</b> / <b>user\client\0</b> — SCCS
+                    automatically finds <code>Profiles\default\actionmaps.xml</code> and{' '}
+                    <code>Controls\Mappings\*.xml</code> inside any of them).
+                  </div>
+                  <div style={{ marginTop: 3, color: 'var(--muted)' }}>
+                    Just want to inspect one file? Click <b>Import XML</b> or drag-and-drop any <code>.xml</code> file anywhere on the window.
+                  </div>
                 </div>
 
                 {/* Discovered Installs Switcher (Local Mode) */}

@@ -68,6 +68,12 @@ export const OnboardingModal: React.FC = () => {
                 Auto-detects <b>LIVE / PTU / EPTU</b>, scans <code>actionmaps.xml</code> &amp; all exports, preserves
                 curves/deadzones/activation modes, and creates <code>.bak</code> backups before writing.
               </div>
+              <div style={{ fontSize: 10.5, color: '#cbd5e1', marginTop: 6, lineHeight: 1.4 }}>
+                <b>Where to point:</b> <code>C:\Program Files\Roberts Space Industries\StarCitizen</code> (or{' '}
+                <code>D:\...\StarCitizen</code>, <b>LIVE</b>, <b>PTU</b>, or <b>user\client\0</b> — SCCS finds{' '}
+                <code>actionmaps.xml</code> &amp; <code>Controls\Mappings\*.xml</code> automatically). Just want one file?
+                Click <b>Import XML</b> or drag-and-drop any <code>.xml</code> onto the window.
+              </div>
             </div>
             <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
               {localBridgeAvailable && connectedFolderName ? (

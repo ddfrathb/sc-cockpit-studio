@@ -28,12 +28,16 @@ export const Navbar: React.FC = () => {
     discoveredInstalls,
     availableChannels,
     activeChannel,
+    scFolderScanState,
+    scannedFileCount,
     connectGameFolder,
+    exportCockpitBundle,
     switchChannel,
     selectInstallRoot,
     openGameFolder,
     quickSaveToLive,
     rigSlots,
+    bindings,
     devices,
     liveUsbEnabled,
     liveUsbBackend,
@@ -266,7 +270,7 @@ export const Navbar: React.FC = () => {
           </button>
 
           {profOpen && (
-            <div className="popover" style={{ minWidth: 320 }}>
+            <div className="popover" style={{ minWidth: 340 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#7dd3fc', textTransform: 'uppercase' }}>
                   My Cockpit &amp; Game Files
@@ -281,7 +285,37 @@ export const Navbar: React.FC = () => {
                   ＋ Open XML…
                 </button>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 260, overflowY: 'auto' }}>
+
+              {/* 3-Pillar Mini-Summary */}
+              <div
+                style={{
+                  padding: '7px 9px',
+                  borderRadius: 8,
+                  background: 'rgba(6, 11, 22, 0.85)',
+                  border: '1px solid rgba(56, 189, 248, 0.2)',
+                  fontSize: 10.5,
+                  lineHeight: 1.45,
+                  marginBottom: 8,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2,
+                }}
+              >
+                <div>
+                  <b>Keybinds:</b> {bindings.filter((b) => !b.isDefault).length} custom • <b>Rig:</b> {rigSlots.length}{' '}
+                  devices ({layoutMode === 'physical' ? 'Physical' : layoutMode})
+                </div>
+                <div style={{ color: 'var(--muted)' }}>
+                  <b>SC Folder:</b>{' '}
+                  {scFolderScanState === 'scanned' && connectedFolderName
+                    ? `🟢 ${connectedFolderName} (${activeChannel} • ${scannedFileCount} XMLs)`
+                    : scFolderScanState === 'empty' && connectedFolderName
+                      ? `🟡 ${connectedFolderName} (${activeChannel} • 0 XMLs)`
+                      : '⚪ Not connected — no SC files scanned yet'}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 230, overflowY: 'auto' }}>
                 {myProfiles.map((p) => {
                   const isAct = p.id === activeProfileId;
                   return (
@@ -318,17 +352,25 @@ export const Navbar: React.FC = () => {
                   flexWrap: 'wrap',
                 }}
               >
-                {!connectedFolderName && (
-                  <button
-                    className="btn btn-sm btn-primary"
-                    onClick={() => {
-                      setProfOpen(false);
-                      void connectGameFolder();
-                    }}
-                  >
-                    📂 Connect SC Folder
-                  </button>
-                )}
+                <button
+                  className="btn btn-sm btn-primary"
+                  onClick={() => {
+                    setProfOpen(false);
+                    if (connectedFolderName) setSetupDrawerTab('xmls');
+                    else void connectGameFolder();
+                  }}
+                >
+                  {connectedFolderName ? '📂 Manage SC Folder' : '📂 Connect SC Folder'}
+                </button>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setProfOpen(false);
+                    exportCockpitBundle();
+                  }}
+                >
+                  💾 Save Bundle
+                </button>
                 <button
                   className="btn btn-sm btn-ghost"
                   onClick={() => {
@@ -336,19 +378,8 @@ export const Navbar: React.FC = () => {
                     reopenOnboarding();
                   }}
                 >
-                  🚀 Switch Hardware Starter
+                  🚀 Switch Starter
                 </button>
-                {connectedFolderName && (
-                  <button
-                    className="btn btn-sm btn-primary"
-                    onClick={() => {
-                      setProfOpen(false);
-                      setSetupDrawerTab('xmls');
-                    }}
-                  >
-                    Manage SC Folder →
-                  </button>
-                )}
               </div>
             </div>
           )}

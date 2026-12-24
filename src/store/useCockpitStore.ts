@@ -52,6 +52,56 @@ const STARTER_PROFILES = startersJson.profiles as unknown as Record<string, Star
 const DEFAULT_KBM = startersJson.defaultKbmBindings as unknown as Binding[];
 
 const LS_KEY = 'sc_cockpit_studio_v1_prefs';
+const LS_SNAPSHOT_KEY = 'sc_cockpit_studio_v1_snapshot';
+
+export type ScFolderScanState = 'unconnected' | 'scanning' | 'scanned' | 'empty';
+
+interface StoredCockpitSnapshot {
+  version: 1;
+  activeProfileId: string;
+  label?: string;
+  rigSlots: RigSlot[];
+  bindings: Binding[];
+  layoutMode: LayoutMode;
+  cardLayouts: Record<string, CardLayout>;
+  savedLayouts?: SavedLayoutPreset[];
+}
+
+function loadPersistedSnapshot(): StoredCockpitSnapshot | null {
+  try {
+    const raw = localStorage.getItem(LS_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredCockpitSnapshot>;
+    if (
+      parsed.version === 1 &&
+      Array.isArray(parsed.rigSlots) &&
+      parsed.rigSlots.length > 0 &&
+      Array.isArray(parsed.bindings)
+    ) {
+      return {
+        version: 1,
+        activeProfileId: typeof parsed.activeProfileId === 'string' ? parsed.activeProfileId : '',
+        label: typeof parsed.label === 'string' ? parsed.label : undefined,
+        rigSlots: parsed.rigSlots,
+        bindings: parsed.bindings,
+        layoutMode: parsed.layoutMode || 'physical',
+        cardLayouts: parsed.cardLayouts || computePhysicalDeskLayout(parsed.rigSlots, DEVICES),
+        savedLayouts: Array.isArray(parsed.savedLayouts) ? parsed.savedLayouts : [],
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function persistCockpitSnapshot(snap: StoredCockpitSnapshot): void {
+  try {
+    localStorage.setItem(LS_SNAPSHOT_KEY, JSON.stringify(snap));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 // O(1) WeakMap cache so every ControlNode / Card / Drawer shares conflict computation per bindings array
 const conflictCache = new WeakMap<Binding[], BindingConflict[]>();
@@ -189,6 +239,12 @@ export interface CockpitState {
   discoveredInstalls: DiscoveredInstall[];
   availableChannels: GameChannel[];
   activeChannel: GameChannel;
+  scFolderScanState: ScFolderScanState;
+  lastScannedAt: string | null;
+  scannedFileCount: number;
+
+  // Per-profile preserved desk layout cache
+  profileLayouts: Record<string, { layoutMode: LayoutMode; cardLayouts: Record<string, CardLayout> }>;
 
   // Live USB Controller / Gamepad & KB/M Input Monitor
   liveUsbEnabled: boolean;
@@ -249,10 +305,13 @@ export interface CockpitState {
   connectGameFolder: (rootPath?: string) => Promise<void>;
   selectInstallRoot: (rootPath: string) => Promise<void>;
   switchChannel: (channel: GameChannel) => Promise<void>;
+  rescanConnectedFolder: () => Promise<void>;
   openGameFolder: (subfolder?: OpenFolderTarget) => Promise<void>;
   quickSaveToLive: () => Promise<void>;
   saveToConnectedFolder: (target: 'active_game' | 'mapping_export', profileName: string, includeKbm: boolean) => Promise<void>;
   downloadExportXml: (target: 'active_game' | 'mapping_export', profileName: string, includeKbm: boolean) => void;
+  exportCockpitBundle: () => void;
+  importCockpitBundleText: (fileName: string, jsonText: string) => boolean;
 
   selectControl: (js: string, ctrl: string, openEditor?: boolean) => void;
   deselectControl: () => void;
@@ -328,6 +387,22 @@ export interface CockpitState {
 
 const initialProfiles = buildStarterManagedList();
 const defaultProfile = initialProfiles.find((p) => p.id === startersJson.defaultProfileId) || initialProfiles[0];
+const persistedSnap = typeof window !== 'undefined' ? loadPersistedSnapshot() : null;
+const initialActiveProfile =
+  (persistedSnap && initialProfiles.find((p) => p.id === persistedSnap.activeProfileId)) || defaultProfile;
+const initialRigSlots = persistedSnap ? structuredClone(persistedSnap.rigSlots) : structuredClone(defaultProfile.rigSlots);
+const initialBindings = persistedSnap ? structuredClone(persistedSnap.bindings) : structuredClone(defaultProfile.bindings);
+const initialLayoutMode: LayoutMode = persistedSnap ? persistedSnap.layoutMode : 'physical';
+const initialCardLayouts: Record<string, CardLayout> = persistedSnap
+  ? structuredClone(persistedSnap.cardLayouts)
+  : computePhysicalDeskLayout(initialRigSlots, DEVICES);
+const initialSavedLayouts: SavedLayoutPreset[] = persistedSnap?.savedLayouts ? structuredClone(persistedSnap.savedLayouts) : [];
+const initialProfileLayouts: Record<string, { layoutMode: LayoutMode; cardLayouts: Record<string, CardLayout> }> = {
+  [initialActiveProfile.id]: {
+    layoutMode: initialLayoutMode,
+    cardLayouts: structuredClone(initialCardLayouts),
+  },
+};
 let startupRan = false;
 let gamepadMonitorHandle: GamepadMonitorHandle | null = null;
 let lastAutoSelectedEventTs = 0;
@@ -369,6 +444,13 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           ? { ...p, rigSlots: structuredClone(s.rigSlots), bindings: structuredClone(s.bindings) }
           : p
       ),
+      profileLayouts: {
+        ...s.profileLayouts,
+        [s.activeProfileId]: {
+          layoutMode: s.layoutMode,
+          cardLayouts: structuredClone(s.cardLayouts),
+        },
+      },
     });
   };
 
@@ -378,15 +460,19 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     rigPresets: RIG_PRESETS,
     defaultKbm: DEFAULT_KBM,
 
-    managedProfiles: initialProfiles,
-    activeProfileId: defaultProfile.id,
-    rigSlots: structuredClone(defaultProfile.rigSlots),
-    bindings: structuredClone(defaultProfile.bindings),
+    managedProfiles: initialProfiles.map((p) =>
+      p.id === initialActiveProfile.id && persistedSnap
+        ? { ...p, rigSlots: structuredClone(initialRigSlots), bindings: structuredClone(initialBindings) }
+        : p
+    ),
+    activeProfileId: initialActiveProfile.id,
+    rigSlots: initialRigSlots,
+    bindings: initialBindings,
     unmappedTray: [],
     originalSnapshot: {
-      profileId: defaultProfile.id,
-      bindings: structuredClone(defaultProfile.bindings),
-      rigSlots: structuredClone(defaultProfile.rigSlots),
+      profileId: initialActiveProfile.id,
+      bindings: structuredClone(initialBindings),
+      rigSlots: structuredClone(initialRigSlots),
     },
 
     undoStack: [],
@@ -396,7 +482,9 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         id: 'init',
         ts: new Date().toLocaleTimeString(),
         type: 'xml',
-        summary: `Loaded clean starter: ${defaultProfile.label}`,
+        summary: persistedSnap
+          ? `Restored saved cockpit session: ${initialActiveProfile.label}`
+          : `Loaded clean starter: ${defaultProfile.label}`,
       },
     ],
 
@@ -407,6 +495,10 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     discoveredInstalls: [],
     availableChannels: ['LIVE'],
     activeChannel: 'LIVE',
+    scFolderScanState: 'unconnected',
+    lastScannedAt: null,
+    scannedFileCount: 0,
+    profileLayouts: initialProfileLayouts,
 
     liveUsbEnabled: false,
     liveUsbBackend: 'web_gamepad',
@@ -418,9 +510,9 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     liveLastEvent: null,
     liveGamepadOverrides: {},
 
-    layoutMode: 'physical',
-    cardLayouts: computePhysicalDeskLayout(defaultProfile.rigSlots, DEVICES),
-    savedLayouts: [],
+    layoutMode: initialLayoutMode,
+    cardLayouts: initialCardLayouts,
+    savedLayouts: initialSavedLayouts,
     focusedJs: null,
 
     selectedKey: null,
@@ -482,6 +574,9 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
               discoveredInstalls: connected.installs || status.installs || s.discoveredInstalls,
               availableChannels: connected.channels,
               activeChannel: connected.activeChannel,
+              scFolderScanState: scanned.length > 0 ? 'scanned' : 'empty',
+              lastScannedAt: new Date().toLocaleTimeString(),
+              scannedFileCount: scanned.length,
               managedProfiles: [...scanned, ...keep],
               showOnboarding: false,
             };
@@ -571,6 +666,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
       if (!target) return;
       const nextSlots = structuredClone(target.rigSlots);
       const nextBinds = structuredClone(target.bindings);
+      const savedLayout = s.profileLayouts[target.id];
       set({
         activeProfileId: target.id,
         rigSlots: nextSlots,
@@ -587,8 +683,10 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         editorOpen: false,
         focusedJs: null,
         showConflictsOnly: false,
-        cardLayouts: computePhysicalDeskLayout(nextSlots, DEVICES),
-        layoutMode: 'physical',
+        cardLayouts: savedLayout
+          ? structuredClone(savedLayout.cardLayouts)
+          : computePhysicalDeskLayout(nextSlots, DEVICES),
+        layoutMode: savedLayout ? savedLayout.layoutMode : 'physical',
       });
       get().showToast(`Switched profile to "${target.label}"`, 'success');
     },
@@ -682,6 +780,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     },
 
     connectGameFolder: async (rootPath) => {
+      set({ scFolderScanState: 'scanning' });
       try {
         const res = await activeFsAdapter.connectGameFolder(rootPath);
         const scanned = ingestScannedXmlFiles(res.files, res.activeChannel);
@@ -695,6 +794,9 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
             discoveredInstalls: res.installs || s.discoveredInstalls,
             availableChannels: res.channels,
             activeChannel: res.activeChannel,
+            scFolderScanState: scanned.length > 0 ? 'scanned' : 'empty',
+            lastScannedAt: new Date().toLocaleTimeString(),
+            scannedFileCount: scanned.length,
             managedProfiles: [...scanned, ...startersAndImports],
           };
         });
@@ -703,11 +805,13 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         }
         get().showToast(`Connected "${res.folderName}" (${res.activeChannel}: ${scanned.length} XML files found)`, 'success');
       } catch (err) {
+        set((s) => ({ scFolderScanState: s.connectedFolderName ? (s.scannedFileCount > 0 ? 'scanned' : 'empty') : 'unconnected' }));
         get().showToast(err instanceof Error ? err.message : 'Folder connection cancelled.', 'warn');
       }
     },
 
     selectInstallRoot: async (rootPath) => {
+      set({ scFolderScanState: 'scanning' });
       try {
         const res = await activeFsAdapter.selectInstallRoot(rootPath);
         const scanned = ingestScannedXmlFiles(res.files, res.activeChannel);
@@ -720,17 +824,22 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
             discoveredInstalls: res.installs || s.discoveredInstalls,
             availableChannels: res.channels,
             activeChannel: res.activeChannel,
+            scFolderScanState: scanned.length > 0 ? 'scanned' : 'empty',
+            lastScannedAt: new Date().toLocaleTimeString(),
+            scannedFileCount: scanned.length,
             managedProfiles: [...scanned, ...keep],
           };
         });
         if (scanned.length > 0) get().selectProfile(scanned[0].id);
         get().showToast(`Switched SC install to "${res.folderName}" (${res.activeChannel})`, 'success');
       } catch (err) {
+        set((s) => ({ scFolderScanState: s.connectedFolderName ? (s.scannedFileCount > 0 ? 'scanned' : 'empty') : 'unconnected' }));
         get().showToast(err instanceof Error ? err.message : 'Could not switch SC install folder.', 'warn');
       }
     },
 
     switchChannel: async (channel) => {
+      set({ scFolderScanState: 'scanning' });
       try {
         const files = await activeFsAdapter.scanChannel(channel);
         const scanned = ingestScannedXmlFiles(files, channel);
@@ -738,14 +847,24 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           const keep = s.managedProfiles.filter((p) => !p.id.startsWith('fs_'));
           return {
             activeChannel: channel,
+            scFolderScanState: scanned.length > 0 ? 'scanned' : 'empty',
+            lastScannedAt: new Date().toLocaleTimeString(),
+            scannedFileCount: scanned.length,
             managedProfiles: [...scanned, ...keep],
           };
         });
         if (scanned.length > 0) get().selectProfile(scanned[0].id);
         get().showToast(`Switched channel to ${channel} (${scanned.length} XML files)`, 'success');
       } catch (err) {
+        set((s) => ({ scFolderScanState: s.connectedFolderName ? (s.scannedFileCount > 0 ? 'scanned' : 'empty') : 'unconnected' }));
         get().showToast(err instanceof Error ? err.message : 'Could not scan channel.', 'warn');
       }
+    },
+
+    rescanConnectedFolder: async () => {
+      const s = get();
+      if (!s.connectedFolderName) return;
+      await get().switchChannel(s.activeChannel);
     },
 
     openGameFolder: async (subfolder = 'mappings') => {
@@ -823,6 +942,86 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
       const fileName = target === 'active_game' ? 'actionmaps.xml' : `layout_${safe}_exported.xml`;
       triggerFileDownload(fileName, xml, 'application/xml');
       get().showToast(`Downloaded ${fileName} (DOM-patched, curves preserved)`, 'success');
+    },
+
+    exportCockpitBundle: () => {
+      const s = get();
+      const activeProf = s.managedProfiles.find((p) => p.id === s.activeProfileId);
+      const label = activeProf?.label || 'My Cockpit';
+      const safe = label.replace(/[^A-Za-z0-9._-]+/g, '_');
+      const bundle = {
+        format: 'sccs_cockpit_bundle',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        profile: {
+          label,
+          fileName: activeProf?.fileName || `layout_${safe}_exported.xml`,
+          sourceType: activeProf?.sourceType || 'imported',
+          channel: activeProf?.channel || s.activeChannel,
+        },
+        rigSlots: s.rigSlots,
+        bindings: s.bindings,
+        layoutMode: s.layoutMode,
+        cardLayouts: s.cardLayouts,
+        savedLayouts: s.savedLayouts,
+      };
+      triggerFileDownload(`${safe}.cockpit.json`, JSON.stringify(bundle, null, 2), 'application/json');
+      get().showToast(`💾 Exported Cockpit Bundle (${safe}.cockpit.json — keybinds + devices + desk layout)`, 'success');
+    },
+
+    importCockpitBundleText: (fileName, jsonText) => {
+      try {
+        const parsed = JSON.parse(jsonText) as {
+          format?: string;
+          version?: number;
+          profile?: { label?: string; fileName?: string; channel?: GameChannel };
+          rigSlots?: RigSlot[];
+          bindings?: Binding[];
+          layoutMode?: LayoutMode;
+          cardLayouts?: Record<string, CardLayout>;
+          savedLayouts?: SavedLayoutPreset[];
+        };
+        if (parsed.format !== 'sccs_cockpit_bundle' || !Array.isArray(parsed.rigSlots) || !Array.isArray(parsed.bindings)) {
+          get().showToast(`"${fileName}" is not a valid .cockpit.json bundle.`, 'warn');
+          return false;
+        }
+        const id = `bundle_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const label = parsed.profile?.label || fileName.replace(/\.cockpit\.json$|\.json$/i, '');
+        const safe = label.replace(/[^A-Za-z0-9._-]+/g, '_');
+        const nextLayoutMode: LayoutMode = parsed.layoutMode || 'physical';
+        const nextCardLayouts = parsed.cardLayouts || computePhysicalDeskLayout(parsed.rigSlots, DEVICES);
+        const newProf: ManagedXmlProfile = {
+          id,
+          label,
+          fileName: parsed.profile?.fileName || `layout_${safe}_exported.xml`,
+          relPath: `Bundle/${fileName}`,
+          sourceType: 'imported',
+          channel: parsed.profile?.channel,
+          rigSlots: structuredClone(parsed.rigSlots),
+          bindings: structuredClone(parsed.bindings),
+          dirty: false,
+        };
+        set((s) => ({
+          managedProfiles: [newProf, ...s.managedProfiles],
+          profileLayouts: {
+            ...s.profileLayouts,
+            [id]: { layoutMode: nextLayoutMode, cardLayouts: structuredClone(nextCardLayouts) },
+          },
+          savedLayouts: Array.isArray(parsed.savedLayouts) && parsed.savedLayouts.length > 0
+            ? [...s.savedLayouts, ...parsed.savedLayouts.filter((nl) => !s.savedLayouts.some((el) => el.id === nl.id))]
+            : s.savedLayouts,
+          showOnboarding: false,
+        }));
+        get().selectProfile(id);
+        get().showToast(
+          `📥 Restored Cockpit Bundle "${label}" (${parsed.rigSlots.length} devices, ${parsed.bindings.filter((b) => !b.isDefault).length} custom binds, layout preserved)`,
+          'success'
+        );
+        return true;
+      } catch {
+        get().showToast(`Could not parse "${fileName}" as a Cockpit Bundle.`, 'warn');
+        return false;
+      }
     },
 
     selectControl: (js, ctrl, openEditor = false) => {
@@ -1468,9 +1667,34 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
   };
 });
 
-// Keep active Live USB monitor synced whenever rigSlots change
+// Keep active Live USB monitor synced & auto-persist cockpit snapshot safely to localStorage
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
 useCockpitStore.subscribe((state, prev) => {
   if (state.rigSlots !== prev.rigSlots && gamepadMonitorHandle) {
     gamepadMonitorHandle.updateRig(state.rigSlots, state.devices, state.liveGamepadOverrides);
+  }
+  if (
+    state.activeProfileId !== prev.activeProfileId ||
+    state.rigSlots !== prev.rigSlots ||
+    state.bindings !== prev.bindings ||
+    state.layoutMode !== prev.layoutMode ||
+    state.cardLayouts !== prev.cardLayouts ||
+    state.savedLayouts !== prev.savedLayouts
+  ) {
+    if (persistTimer) clearTimeout(persistTimer);
+    persistTimer = setTimeout(() => {
+      const cur = useCockpitStore.getState();
+      const activeProf = cur.managedProfiles.find((p) => p.id === cur.activeProfileId);
+      persistCockpitSnapshot({
+        version: 1,
+        activeProfileId: cur.activeProfileId,
+        label: activeProf?.label,
+        rigSlots: cur.rigSlots,
+        bindings: cur.bindings,
+        layoutMode: cur.layoutMode,
+        cardLayouts: cur.cardLayouts,
+        savedLayouts: cur.savedLayouts,
+      });
+    }, 350);
   }
 });
