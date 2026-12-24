@@ -186,6 +186,22 @@ export const ControlNode: React.FC<{
             })}
           </div>
         )}
+        {isGhub && (
+          <div
+            style={{
+              marginTop: 6,
+              padding: '5px 7px',
+              borderRadius: 6,
+              background: 'rgba(168, 85, 247, 0.16)',
+              border: '1px solid rgba(168, 85, 247, 0.45)',
+              color: '#e9d5ff',
+              fontSize: 10.5,
+              lineHeight: 1.35,
+            }}
+          >
+            Logitech G HUB programmable button — does not send raw Windows/SC input until mapped to a key in G HUB.
+          </div>
+        )}
         {hasConflict && (
           <div className="hud-tooltip-conflict">
             ⚠️ {nodeConflicts.map((c) => c.reason).join('; ')}

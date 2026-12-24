@@ -7,6 +7,15 @@ export interface KeyDef {
 }
 
 export const G915X_ROWS: KeyDef[][] = [
+  // Top G-Key Row (G6–G9 aligned directly above F1–F4 on Logitech G915 X LIGHTSPEED)
+  [
+    { id: 'sp_gtop_l', label: '', w: 2.5, spacer: true, ghub: true },
+    { id: 'ghub_g6', label: 'G6', ghub: true },
+    { id: 'ghub_g7', label: 'G7', ghub: true },
+    { id: 'ghub_g8', label: 'G8', ghub: true },
+    { id: 'ghub_g9', label: 'G9', ghub: true },
+    { id: 'sp_gtop_r', label: '', w: 9, spacer: true, ghub: true },
+  ],
   // Row 0: Function Row
   [
     { id: 'ghub_g1', label: 'G1', ghub: true },
