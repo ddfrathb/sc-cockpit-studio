@@ -507,6 +507,42 @@ describe('Star Citizen 5.0 DOM-preserving XML engine', () => {
     expect((patched.match(/<actionmap name="spaceship_movement"/g) || []).length).toBe(1);
   });
 
+  it('ignores empty <options type="joystick"> placeholders and unbound vJoy devices in real SC 5.0 actionmaps.xml', () => {
+    const realWorldXml = `<ActionMaps>
+  <ActionProfiles version="1" optionsVersion="2" rebindVersion="2" profileName="default">
+    <CustomisationUIHeader label="default" image=""/>
+    <options type="joystick" instance="1" Product="vJoy Device  {BEAD1234-0000-0000-0000-504944564944}"/>
+    <options type="joystick" instance="2" Product="LEFT VPC Stick WarBRD  {80D33344-0000-0000-0000-504944564944}"/>
+    <options type="joystick" instance="3" Product="VPC ACE-Torq Rudder  {01983344-0000-0000-0000-504944564944}"/>
+    <options type="joystick" instance="4" Product="VPC Panel #1  {02593344-0000-0000-0000-504944564944}"/>
+    <options type="joystick" instance="5" Product="RIGHT VPC Stick WarBRD  {40D43344-0000-0000-0000-504944564944}"/>
+    <options type="joystick" instance="6"/>
+    <options type="joystick" instance="7"/>
+    <options type="joystick" instance="8"/>
+    <actionmap name="spaceship_movement">
+      <action name="v_afterburner">
+        <rebind input="js2_button3"/>
+      </action>
+      <action name="v_roll">
+        <rebind input="js3_z"/>
+      </action>
+      <action name="v_pitch">
+        <rebind input="js5_y"/>
+      </action>
+    </actionmap>
+  </ActionProfiles>
+</ActionMaps>`;
+
+    const parsed = parseScXml(realWorldXml, DEVICES, CATALOG, [], true);
+    expect(parsed.rigSlots.map((s) => s.js)).toEqual(['js2', 'js3', 'js4', 'js5', 'kb1', 'mouse1']);
+    expect(parsed.rigSlots.find((s) => s.js === 'js2')?.templateId).toBe('vpc_alpha_l');
+    expect(parsed.rigSlots.find((s) => s.js === 'js3')?.templateId).toBe('vpc_ace_torq');
+    expect(parsed.rigSlots.find((s) => s.js === 'js4')?.templateId).toBe('vpc_panel_1');
+    expect(parsed.rigSlots.find((s) => s.js === 'js5')?.templateId).toBe('vpc_alpha_r');
+    // ZERO fake VKB sticks from vJoy or empty instance 6/7/8
+    expect(parsed.rigSlots.some((s) => s.templateId.startsWith('vkb_'))).toBe(false);
+  });
+
   it('validates active file safety, duplicates, and conflicts', () => {
     const issues = validateScExport(
       [

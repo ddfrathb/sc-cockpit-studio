@@ -29,6 +29,7 @@ export const SetupDrawer: React.FC = () => {
     openGameFolder,
     exportCockpitBundle,
     importCockpitBundleText,
+    savePersonalPreset,
     layoutMode,
     setWizardOpen,
     rigPresets,
@@ -52,6 +53,7 @@ export const SetupDrawer: React.FC = () => {
   const [addTemplateId, setAddTemplateId] = useState('vkb_evo_sce_l');
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameVal, setRenameVal] = useState('');
+  const [presetName, setPresetName] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const bundleFileRef = useRef<HTMLInputElement>(null);
 
@@ -140,11 +142,11 @@ export const SetupDrawer: React.FC = () => {
                   gap: 8,
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                   <span className="ctrl-group-title" style={{ margin: 0 }}>
                     🚀 Unified Cockpit Status
                   </span>
-                  <div style={{ display: 'flex', gap: 5 }}>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                     <button
                       className="btn btn-sm"
                       onClick={exportCockpitBundle}
@@ -172,6 +174,32 @@ export const SetupDrawer: React.FC = () => {
                       }}
                     />
                   </div>
+                </div>
+
+                {/* Quick Save Personal Preset Row */}
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    className="input"
+                    style={{ flex: 1, padding: '4px 8px', fontSize: 11.5 }}
+                    placeholder="Personal preset name (saved privately on this PC)…"
+                    value={presetName}
+                    onChange={(e) => setPresetName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        savePersonalPreset(presetName || activeProf?.label || 'My Cockpit');
+                        setPresetName('');
+                      }
+                    }}
+                  />
+                  <button
+                    className="btn btn-sm btn-amber"
+                    onClick={() => {
+                      savePersonalPreset(presetName || activeProf?.label || 'My Cockpit');
+                      setPresetName('');
+                    }}
+                  >
+                    ★ Save Personal Preset
+                  </button>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6, fontSize: 11.5 }}>
@@ -467,7 +495,15 @@ export const SetupDrawer: React.FC = () => {
                             </div>
                           ) : (
                             <div style={{ fontWeight: 700, fontSize: 12.5 }}>
-                              {p.locked ? '🔒 ' : p.sourceType === 'starter' ? '⭐ ' : p.sourceType === 'shared' ? '🔗 ' : '📄 '}
+                              {p.id.startsWith('personal_')
+                                ? '★ '
+                                : p.locked
+                                  ? '🔒 '
+                                  : p.sourceType === 'starter'
+                                    ? '⭐ '
+                                    : p.sourceType === 'shared'
+                                      ? '🔗 '
+                                      : '📄 '}
                               {p.label}
                               {p.dirty && <span style={{ color: '#fbbf24', marginLeft: 5 }}>• modified</span>}
                             </div>

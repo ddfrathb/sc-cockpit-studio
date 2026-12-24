@@ -32,6 +32,7 @@ export const Navbar: React.FC = () => {
     scannedFileCount,
     connectGameFolder,
     exportCockpitBundle,
+    savePersonalPreset,
     switchChannel,
     selectInstallRoot,
     openGameFolder,
@@ -56,6 +57,8 @@ export const Navbar: React.FC = () => {
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [localOpen, setLocalOpen] = useState(false);
   const [usbOpen, setUsbOpen] = useState(false);
+  const [presetNameInput, setPresetNameInput] = useState('');
+  const [savingPresetMode, setSavingPresetMode] = useState(false);
   const [quickSaving, setQuickSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -261,7 +264,15 @@ export const Navbar: React.FC = () => {
             }}
             title="Switch between your Star Citizen game files or import an XML"
           >
-            <span>{activeProf?.locked ? '🔒' : activeProf?.sourceType === 'shared' ? '🔗' : '🚀'}</span>
+            <span>
+              {activeProf?.id.startsWith('personal_')
+                ? '★'
+                : activeProf?.locked
+                  ? '🔒'
+                  : activeProf?.sourceType === 'shared'
+                    ? '🔗'
+                    : '🚀'}
+            </span>
             <span style={{ maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {activeProf?.sourceType === 'starter' ? 'My Cockpit' : activeProf?.label || 'My Cockpit'}
             </span>
@@ -318,6 +329,7 @@ export const Navbar: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 230, overflowY: 'auto' }}>
                 {myProfiles.map((p) => {
                   const isAct = p.id === activeProfileId;
+                  const isPersonal = p.id.startsWith('personal_');
                   return (
                     <button
                       key={p.id}
@@ -329,7 +341,7 @@ export const Navbar: React.FC = () => {
                     >
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {p.locked ? '🔒 ' : p.sourceType === 'starter' ? '🚀 ' : p.sourceType === 'shared' ? '🔗 ' : '📄 '}
+                          {isPersonal ? '★ ' : p.locked ? '🔒 ' : p.sourceType === 'starter' ? '🚀 ' : p.sourceType === 'shared' ? '🔗 ' : '📄 '}
                           {p.label}
                         </div>
                         <div style={{ fontSize: 10, color: 'var(--muted)' }}>
@@ -341,6 +353,53 @@ export const Navbar: React.FC = () => {
                   );
                 })}
               </div>
+
+              {/* Save Personal Preset (localStorage, pinned at top) */}
+              {savingPresetMode ? (
+                <div style={{ display: 'flex', gap: 5, marginTop: 8 }}>
+                  <input
+                    className="input"
+                    style={{ flex: 1, padding: '4px 8px' }}
+                    placeholder="Preset name (e.g. My Virpil Rig)"
+                    value={presetNameInput}
+                    onChange={(e) => setPresetNameInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        savePersonalPreset(presetNameInput || activeProf?.label || 'My Cockpit');
+                        setPresetNameInput('');
+                        setSavingPresetMode(false);
+                        setProfOpen(false);
+                      }
+                    }}
+                    autoFocus
+                  />
+                  <button
+                    className="btn btn-sm btn-amber"
+                    onClick={() => {
+                      savePersonalPreset(presetNameInput || activeProf?.label || 'My Cockpit');
+                      setPresetNameInput('');
+                      setSavingPresetMode(false);
+                      setProfOpen(false);
+                    }}
+                  >
+                    Save
+                  </button>
+                  <button className="btn btn-sm btn-ghost" onClick={() => setSavingPresetMode(false)}>
+                    ✕
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="btn btn-sm btn-amber"
+                  style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}
+                  onClick={() => {
+                    setPresetNameInput(activeProf?.label || 'My Cockpit');
+                    setSavingPresetMode(true);
+                  }}
+                >
+                  ★ Save Personal Preset (Pinned Locally)
+                </button>
+              )}
               <div
                 style={{
                   marginTop: 8,

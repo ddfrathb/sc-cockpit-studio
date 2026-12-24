@@ -53,8 +53,56 @@ const DEFAULT_KBM = startersJson.defaultKbmBindings as unknown as Binding[];
 
 const LS_KEY = 'sc_cockpit_studio_v1_prefs';
 const LS_SNAPSHOT_KEY = 'sc_cockpit_studio_v1_snapshot';
+const LS_PERSONAL_PRESETS_KEY = 'sc_cockpit_studio_v1_personal_presets';
 
 export type ScFolderScanState = 'unconnected' | 'scanning' | 'scanned' | 'empty';
+
+interface StoredPersonalPreset {
+  id: string;
+  label: string;
+  savedAt: string;
+  rigSlots: RigSlot[];
+  bindings: Binding[];
+  layoutMode: LayoutMode;
+  cardLayouts: Record<string, CardLayout>;
+}
+
+function loadPersonalPresets(): StoredPersonalPreset[] {
+  try {
+    const raw = localStorage.getItem(LS_PERSONAL_PRESETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (p): p is StoredPersonalPreset =>
+        Boolean(p && typeof p.id === 'string' && typeof p.label === 'string' && Array.isArray(p.rigSlots) && Array.isArray(p.bindings))
+    );
+  } catch {
+    return [];
+  }
+}
+
+function persistPersonalPresets(presets: StoredPersonalPreset[]): void {
+  try {
+    localStorage.setItem(LS_PERSONAL_PRESETS_KEY, JSON.stringify(presets));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function personalPresetToProfile(p: StoredPersonalPreset): ManagedXmlProfile {
+  const safe = p.label.replace(/[^A-Za-z0-9._-]+/g, '_');
+  return {
+    id: p.id,
+    label: p.label,
+    fileName: `layout_${safe}_exported.xml`,
+    relPath: `Saved Preset (Local • ${p.savedAt})`,
+    sourceType: 'imported',
+    rigSlots: structuredClone(p.rigSlots),
+    bindings: structuredClone(p.bindings),
+    dirty: false,
+  };
+}
 
 interface StoredCockpitSnapshot {
   version: 1;
@@ -312,6 +360,8 @@ export interface CockpitState {
   downloadExportXml: (target: 'active_game' | 'mapping_export', profileName: string, includeKbm: boolean) => void;
   exportCockpitBundle: () => void;
   importCockpitBundleText: (fileName: string, jsonText: string) => boolean;
+  savePersonalPreset: (name?: string) => void;
+  deletePersonalPreset: (id: string) => void;
 
   selectControl: (js: string, ctrl: string, openEditor?: boolean) => void;
   deselectControl: () => void;
@@ -385,7 +435,9 @@ export interface CockpitState {
   releaseLiveKbmKey: (js: string, ctrl: string) => void;
 }
 
-const initialProfiles = buildStarterManagedList();
+const initialPersonalPresets = typeof window !== 'undefined' ? loadPersonalPresets() : [];
+const initialPersonalProfiles = initialPersonalPresets.map(personalPresetToProfile);
+const initialProfiles = [...initialPersonalProfiles, ...buildStarterManagedList()];
 const defaultProfile = initialProfiles.find((p) => p.id === startersJson.defaultProfileId) || initialProfiles[0];
 const persistedSnap = typeof window !== 'undefined' ? loadPersistedSnapshot() : null;
 const initialActiveProfile =
@@ -398,6 +450,12 @@ const initialCardLayouts: Record<string, CardLayout> = persistedSnap
   : computePhysicalDeskLayout(initialRigSlots, DEVICES);
 const initialSavedLayouts: SavedLayoutPreset[] = persistedSnap?.savedLayouts ? structuredClone(persistedSnap.savedLayouts) : [];
 const initialProfileLayouts: Record<string, { layoutMode: LayoutMode; cardLayouts: Record<string, CardLayout> }> = {
+  ...Object.fromEntries(
+    initialPersonalPresets.map((p) => [
+      p.id,
+      { layoutMode: p.layoutMode || 'physical', cardLayouts: structuredClone(p.cardLayouts || computePhysicalDeskLayout(p.rigSlots, DEVICES)) },
+    ])
+  ),
   [initialActiveProfile.id]: {
     layoutMode: initialLayoutMode,
     cardLayouts: structuredClone(initialCardLayouts),
@@ -566,7 +624,8 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         if (connected) {
           const scanned = ingestScannedXmlFiles(connected.files, connected.activeChannel);
           set((s) => {
-            const keep = s.managedProfiles.filter((p) => !p.id.startsWith('fs_'));
+            const personal = s.managedProfiles.filter((p) => p.id.startsWith('personal_'));
+            const keep = s.managedProfiles.filter((p) => !p.id.startsWith('fs_') && !p.id.startsWith('personal_'));
             return {
               fsMode: connected.mode || activeFsAdapter.mode,
               connectedFolderName: connected.folderName,
@@ -577,7 +636,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
               scFolderScanState: scanned.length > 0 ? 'scanned' : 'empty',
               lastScannedAt: new Date().toLocaleTimeString(),
               scannedFileCount: scanned.length,
-              managedProfiles: [...scanned, ...keep],
+              managedProfiles: [...personal, ...scanned, ...keep],
               showOnboarding: false,
             };
           });
@@ -771,6 +830,9 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         return;
       }
       if (s.managedProfiles.length <= 1) return;
+      if (profileId.startsWith('personal_')) {
+        persistPersonalPresets(loadPersonalPresets().filter((p) => p.id !== profileId));
+      }
       const remaining = s.managedProfiles.filter((p) => p.id !== profileId);
       set({ managedProfiles: remaining });
       if (s.activeProfileId === profileId) {
@@ -785,7 +847,8 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         const res = await activeFsAdapter.connectGameFolder(rootPath);
         const scanned = ingestScannedXmlFiles(res.files, res.activeChannel);
         set((s) => {
-          const startersAndImports = s.managedProfiles.filter((p) => !p.id.startsWith('fs_'));
+          const personal = s.managedProfiles.filter((p) => p.id.startsWith('personal_'));
+          const startersAndImports = s.managedProfiles.filter((p) => !p.id.startsWith('fs_') && !p.id.startsWith('personal_'));
           return {
             fsMode: res.mode || activeFsAdapter.mode,
             localBridgeAvailable: activeFsAdapter.isLocalBridgeActive(),
@@ -797,7 +860,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
             scFolderScanState: scanned.length > 0 ? 'scanned' : 'empty',
             lastScannedAt: new Date().toLocaleTimeString(),
             scannedFileCount: scanned.length,
-            managedProfiles: [...scanned, ...startersAndImports],
+            managedProfiles: [...personal, ...scanned, ...startersAndImports],
           };
         });
         if (scanned.length > 0) {
@@ -816,7 +879,8 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         const res = await activeFsAdapter.selectInstallRoot(rootPath);
         const scanned = ingestScannedXmlFiles(res.files, res.activeChannel);
         set((s) => {
-          const keep = s.managedProfiles.filter((p) => !p.id.startsWith('fs_'));
+          const personal = s.managedProfiles.filter((p) => p.id.startsWith('personal_'));
+          const keep = s.managedProfiles.filter((p) => !p.id.startsWith('fs_') && !p.id.startsWith('personal_'));
           return {
             fsMode: res.mode || activeFsAdapter.mode,
             connectedFolderName: res.folderName,
@@ -827,7 +891,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
             scFolderScanState: scanned.length > 0 ? 'scanned' : 'empty',
             lastScannedAt: new Date().toLocaleTimeString(),
             scannedFileCount: scanned.length,
-            managedProfiles: [...scanned, ...keep],
+            managedProfiles: [...personal, ...scanned, ...keep],
           };
         });
         if (scanned.length > 0) get().selectProfile(scanned[0].id);
@@ -844,13 +908,14 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         const files = await activeFsAdapter.scanChannel(channel);
         const scanned = ingestScannedXmlFiles(files, channel);
         set((s) => {
-          const keep = s.managedProfiles.filter((p) => !p.id.startsWith('fs_'));
+          const personal = s.managedProfiles.filter((p) => p.id.startsWith('personal_'));
+          const keep = s.managedProfiles.filter((p) => !p.id.startsWith('fs_') && !p.id.startsWith('personal_'));
           return {
             activeChannel: channel,
             scFolderScanState: scanned.length > 0 ? 'scanned' : 'empty',
             lastScannedAt: new Date().toLocaleTimeString(),
             scannedFileCount: scanned.length,
-            managedProfiles: [...scanned, ...keep],
+            managedProfiles: [...personal, ...scanned, ...keep],
           };
         });
         if (scanned.length > 0) get().selectProfile(scanned[0].id);
@@ -1022,6 +1087,42 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         get().showToast(`Could not parse "${fileName}" as a Cockpit Bundle.`, 'warn');
         return false;
       }
+    },
+
+    savePersonalPreset: (name) => {
+      const s = get();
+      const activeProf = s.managedProfiles.find((p) => p.id === s.activeProfileId);
+      const label = (name?.trim() || activeProf?.label || 'My Cockpit Preset').trim();
+      const existing = loadPersonalPresets();
+      const match = existing.find((p) => p.label.toLowerCase() === label.toLowerCase());
+      const id = match ? match.id : `personal_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const savedEntry: StoredPersonalPreset = {
+        id,
+        label,
+        savedAt: new Date().toLocaleDateString(),
+        rigSlots: structuredClone(s.rigSlots),
+        bindings: structuredClone(s.bindings),
+        layoutMode: s.layoutMode,
+        cardLayouts: structuredClone(s.cardLayouts),
+      };
+      const nextStored = [savedEntry, ...existing.filter((p) => p.id !== id)];
+      persistPersonalPresets(nextStored);
+
+      const newProf = personalPresetToProfile(savedEntry);
+      set((cur) => ({
+        managedProfiles: [newProf, ...cur.managedProfiles.filter((p) => p.id !== id)],
+        profileLayouts: {
+          ...cur.profileLayouts,
+          [id]: { layoutMode: savedEntry.layoutMode, cardLayouts: structuredClone(savedEntry.cardLayouts) },
+        },
+        activeProfileId: id,
+      }));
+      get().showToast(`★ Saved personal preset "${label}" locally (pinned at top of profile switcher)`, 'success');
+    },
+
+    deletePersonalPreset: (id) => {
+      if (!id.startsWith('personal_')) return;
+      get().deleteProfile(id);
     },
 
     selectControl: (js, ctrl, openEditor = false) => {

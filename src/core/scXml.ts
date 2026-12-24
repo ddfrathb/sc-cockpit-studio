@@ -120,10 +120,10 @@ export function parseRebindInput(input: string): ParsedRebindInput | null {
 
 export function detectDeviceTemplate(
   product: string,
-  devices: Record<string, DeviceTemplate>,
-  fallbackIndex = 0
-): string {
+  devices: Record<string, DeviceTemplate>
+): string | null {
   const prod = (product || '').trim();
+  if (!prod) return null;
   for (const dev of Object.values(devices)) {
     if (!dev.productRegex) continue;
     try {
@@ -134,7 +134,7 @@ export function detectDeviceTemplate(
       // ignore invalid regex
     }
   }
-  return fallbackIndex % 2 === 0 ? 'vkb_evo_sce_l' : 'vkb_evo_sce_r';
+  return null;
 }
 
 export interface ParsedScXmlResult {
@@ -178,17 +178,23 @@ export function parseScXml(
   const label = uiHeader?.getAttribute('label') || profileName;
 
   // Detect joystick hardware instances from <options type="joystick">
+  // Only add a slot when Product matches a known device template; empty placeholders
+  // (e.g. <options type="joystick" instance="6"/>) and unbound virtual devices (vJoy)
+  // are skipped unless actual <rebind> entries reference that jsN slot below.
   const detectedProducts: Array<{ instance: string; product: string }> = [];
   const slotMap = new Map<string, RigSlot>();
   const optEls = Array.from(container.querySelectorAll('options[type="joystick"]'));
-  optEls.forEach((el, idx) => {
+  optEls.forEach((el) => {
     const inst = el.getAttribute('instance');
     const product = el.getAttribute('Product') || '';
     if (!inst) return;
-    detectedProducts.push({ instance: inst, product });
+    if (product.trim()) {
+      detectedProducts.push({ instance: inst, product });
+    }
+    const matchedTemplateId = detectDeviceTemplate(product, devices);
     const js = `js${inst}`;
-    if (!slotMap.has(js)) {
-      slotMap.set(js, { js, templateId: detectDeviceTemplate(product, devices, idx) });
+    if (matchedTemplateId && !slotMap.has(js)) {
+      slotMap.set(js, { js, templateId: matchedTemplateId });
     }
   });
 
