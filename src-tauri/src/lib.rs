@@ -1,3 +1,5 @@
+mod dinput;
+
 use chrono::Utc;
 use serde::Serialize;
 use std::collections::HashSet;
@@ -684,6 +686,8 @@ pub fn run() {
             save_mapping_export,
             delete_mapping_export,
             open_sc_folder,
+            dinput::poll_native_directinput,
+            dinput::refresh_native_directinput,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Star Citizen Cockpit Studio");

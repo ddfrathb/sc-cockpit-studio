@@ -1,5 +1,34 @@
 import type { DeviceTemplate, RigSlot } from '../types/cockpit';
 
+export type GamepadBackend = 'directinput' | 'web_gamepad';
+
+export interface NativeAxes {
+  x?: number | null;
+  y?: number | null;
+  z?: number | null;
+  rotx?: number | null;
+  roty?: number | null;
+  rotz?: number | null;
+  slider1?: number | null;
+  slider2?: number | null;
+}
+
+export interface NativeGamepadDevice {
+  index: number;
+  id: string;
+  name: string;
+  buttonCount: number;
+  axisCount: number;
+  pressedButtons: number[];
+  axes: NativeAxes;
+  povHats: string[];
+}
+
+export interface NativeInputSnapshot {
+  backend: 'directinput';
+  devices: NativeGamepadDevice[];
+}
+
 export interface ConnectedGamepadInfo {
   index: number;
   id: string;
@@ -20,6 +49,7 @@ export interface LiveInputEvent {
 }
 
 export interface GamepadMonitorState {
+  backend: GamepadBackend;
   activeKeys: string[];
   gamepads: ConnectedGamepadInfo[];
   lastEvent: LiveInputEvent | null;
@@ -32,9 +62,15 @@ export interface GamepadMonitorOptions {
   axisThreshold?: number;
   /** Minimum visual latch duration (ms) for fast rotary encoder/momentary pulses (default 350ms) */
   pulseHoldMs?: number;
+  /** Polling interval (ms) for native DirectInput invoke loop (default 33ms / ~30Hz) */
+  nativePollIntervalMs?: number;
   onStateChange: (state: GamepadMonitorState) => void;
-  /** Optional provider override for testing */
+  /** Optional provider override for Web Gamepad API testing */
   getGamepads?: () => ArrayLike<Gamepad | null>;
+  /** Optional provider override for Native DirectInput testing */
+  pollNative?: () => Promise<NativeInputSnapshot>;
+  /** Optional provider override for Native DirectInput USB re-enumeration testing */
+  refreshNative?: () => Promise<number>;
   /** Optional clock override for deterministic latch tests */
   now?: () => number;
 }
@@ -44,15 +80,31 @@ export interface GamepadMonitorHandle {
   stop: () => void;
   isRunning: () => boolean;
   recalibrateAxes: () => void;
+  refreshDevices: () => Promise<number>;
   updateRig: (
     rigSlots: RigSlot[],
     devices: Record<string, DeviceTemplate>,
     manualOverrides?: Record<number, string>
   ) => void;
   pollOnce: () => GamepadMonitorState;
+  pollNativeOnce: () => Promise<GamepadMonitorState>;
 }
 
 const DEFAULT_AXIS_CTRLS = ['x', 'y', 'z', 'rotx', 'roty', 'rotz', 'slider1', 'slider2'];
+const PANEL1_AXIS_CTRLS = ['slider1', 'slider2'];
+const NATIVE_AXIS_KEYS: Array<keyof NativeAxes> = ['x', 'y', 'z', 'rotx', 'roty', 'rotz', 'slider1', 'slider2'];
+
+interface TauriGlobal {
+  core?: {
+    invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
+  };
+}
+
+function getTauriInvoke(): (<T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>) | null {
+  if (typeof window === 'undefined') return null;
+  const tauri = (window as unknown as { __TAURI__?: TauriGlobal }).__TAURI__;
+  return typeof tauri?.core?.invoke === 'function' ? tauri.core.invoke : null;
+}
 
 function detectSideHint(id: string): 'left' | 'right' | null {
   if (/(?:\bleft\b|\bl-vpc\b|\bot\s*l\b|\bevo\s+l\b|\b_l\b|\(\s*l\s*\))/i.test(id)) return 'left';
@@ -61,9 +113,9 @@ function detectSideHint(id: string): 'left' | 'right' | null {
 }
 
 /**
- * Matches a Web Gamepad API `gamepad.id` string to an available joystick slot in `rigSlots`
- * using each template's `productRegex` plus Virpil/VKB/Thrustmaster keyword fallbacks,
- * never double-assigning a `js` slot already present in `usedSlots`.
+ * Matches a controller `id` string (Web Gamepad API or DirectInput `<ProductName> {<GUID>}`)
+ * to an available joystick slot in `rigSlots` using each template's `productRegex` plus
+ * Virpil/VKB/Thrustmaster keyword fallbacks, never double-assigning a slot in `usedSlots`.
  */
 export function matchGamepadToSlot(
   gamepadId: string,
@@ -143,8 +195,6 @@ export function matchGamepadToSlot(
   return bestScore >= 4 ? bestSlot : null;
 }
 
-const PANEL1_AXIS_CTRLS = ['slider1', 'slider2'];
-
 function resolveAxisCtrl(axisIndex: number, tmpl: DeviceTemplate | undefined): string {
   if (tmpl && (tmpl.kind === 'panel1' || tmpl.kind === 'pedals')) {
     const declared = tmpl.axes?.[axisIndex]?.ctrl;
@@ -164,9 +214,9 @@ function defaultGetGamepads(): ArrayLike<Gamepad | null> {
 }
 
 /**
- * Creates a zero-dependency Web Gamepad API monitor that polls connected USB controllers
- * via `requestAnimationFrame`, calibrates resting axis baselines on connect, and invokes
- * `onStateChange` ONLY when pressed keys or connected gamepads actually change.
+ * Creates a zero-dependency live USB controller monitor that automatically uses Native Windows
+ * DirectInput 8 (128 buttons, exact SC axes, POV hats) inside the Tauri Windows Desktop App,
+ * and falls back cleanly to the browser Web Gamepad API (`navigator.getGamepads()`).
  */
 export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonitorHandle {
   let rigSlots: RigSlot[] = opts.rigSlots.map((s) => ({ ...s }));
@@ -174,11 +224,30 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
   let manualOverrides: Record<number, string> = { ...(opts.manualOverrides || {}) };
   const axisThreshold = opts.axisThreshold ?? 0.35;
   const pulseHoldMs = opts.pulseHoldMs ?? 350;
+  const nativePollIntervalMs = opts.nativePollIntervalMs ?? 33;
   const getGamepads = opts.getGamepads || defaultGetGamepads;
   const getNow = opts.now || (() => Date.now());
 
+  const getNativePoller = (): (() => Promise<NativeInputSnapshot>) | null => {
+    if (opts.pollNative) return opts.pollNative;
+    const invoke = getTauriInvoke();
+    return invoke ? () => invoke<NativeInputSnapshot>('poll_native_directinput') : null;
+  };
+
+  const getNativeRefresher = (): (() => Promise<number>) | null => {
+    if (opts.refreshNative) return opts.refreshNative;
+    const invoke = getTauriInvoke();
+    return invoke ? () => invoke<number>('refresh_native_directinput') : null;
+  };
+
   let running = false;
+  let activeBackend: GamepadBackend = getNativePoller() ? 'directinput' : 'web_gamepad';
+  let nativeFailed = false;
   let rafId: number | null = null;
+  let nativeTimerId: ReturnType<typeof setTimeout> | null = null;
+  let nativePollInFlight = false;
+
+  let prevBackend: GamepadBackend | null = null;
   let prevKeysSig = '';
   let prevGamepadsSig = '';
   let prevPhysicalKeySet = new Set<string>();
@@ -187,8 +256,221 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
   // Minimum visual latch expiration timestamp per key (keeps fast 20-40ms rotary encoder clicks visible)
   const latchedUntil = new Map<string, number>();
 
-  // Baseline resting axis values per gamepad index (keyed with id to auto-reset if device changes)
+  // Resting axis baselines per gamepad index
   const axisBaselines = new Map<number, { id: string; values: number[] }>();
+  const nativeAxisBaselines = new Map<number, { id: string; values: Record<string, number> }>();
+
+  const finalizeState = (
+    backend: GamepadBackend,
+    activeKeys: string[],
+    activeKeySet: Set<string>,
+    physicalKeySet: Set<string>,
+    gamepads: ConnectedGamepadInfo[],
+    newlyTriggered: LiveInputEvent | null,
+    now: number
+  ): GamepadMonitorState => {
+    // Keep fast rotary encoder / momentary button pulses visibly lit until their latch expires
+    for (const [key, expiresAt] of latchedUntil.entries()) {
+      if (expiresAt > now) {
+        if (!activeKeySet.has(key)) {
+          activeKeySet.add(key);
+          activeKeys.push(key);
+        }
+      } else {
+        latchedUntil.delete(key);
+      }
+    }
+
+    if (newlyTriggered) {
+      lastEvent = newlyTriggered;
+    }
+
+    const keysSig = activeKeys.join('|');
+    const gamepadsSig = gamepads
+      .map((g) => `${g.index}:${g.id}:${g.matchedJs || ''}:${g.buttonCount}:${g.axisCount}`)
+      .join('|');
+
+    const state: GamepadMonitorState = {
+      backend,
+      activeKeys,
+      gamepads,
+      lastEvent,
+    };
+
+    if (backend !== prevBackend || keysSig !== prevKeysSig || gamepadsSig !== prevGamepadsSig) {
+      prevBackend = backend;
+      prevKeysSig = keysSig;
+      prevGamepadsSig = gamepadsSig;
+      prevPhysicalKeySet = physicalKeySet;
+      opts.onStateChange(state);
+    } else {
+      prevPhysicalKeySet = physicalKeySet;
+    }
+
+    return state;
+  };
+
+  const resolveSlotsForDevices = <T extends { index: number; id: string }>(
+    list: T[]
+  ): Map<number, RigSlot | null> => {
+    const usedSlots = new Set<string>();
+    const slotByIndex = new Map<number, RigSlot | null>();
+
+    // First honor explicit user manual overrides
+    for (const dev of list) {
+      const overrideJs = manualOverrides[dev.index];
+      if (overrideJs) {
+        const slot = rigSlots.find((s) => s.js === overrideJs) || null;
+        if (slot) {
+          usedSlots.add(slot.js);
+          slotByIndex.set(dev.index, slot);
+        }
+      }
+    }
+
+    // Then auto-match remaining connected devices
+    for (const dev of list) {
+      if (slotByIndex.has(dev.index)) continue;
+      const matched = matchGamepadToSlot(dev.id, rigSlots, devices, usedSlots);
+      if (matched) usedSlots.add(matched.js);
+      slotByIndex.set(dev.index, matched);
+    }
+
+    return slotByIndex;
+  };
+
+  const processNativeSnapshot = (snapshot: NativeInputSnapshot): GamepadMonitorState => {
+    const list = Array.isArray(snapshot?.devices) ? snapshot.devices : [];
+    const slotByIndex = resolveSlotsForDevices(list);
+
+    const activeKeys: string[] = [];
+    const activeKeySet = new Set<string>();
+    const physicalKeySet = new Set<string>();
+    const gamepads: ConnectedGamepadInfo[] = [];
+    let newlyTriggered: LiveInputEvent | null = null;
+    const now = getNow();
+
+    for (const dev of list) {
+      const slot = slotByIndex.get(dev.index) || null;
+      const tmpl = slot ? devices[slot.templateId] : undefined;
+
+      gamepads.push({
+        index: dev.index,
+        id: dev.id || dev.name,
+        buttonCount: dev.buttonCount || 0,
+        axisCount: dev.axisCount || 0,
+        matchedJs: slot ? slot.js : null,
+        matchedName: tmpl ? tmpl.shortName : null,
+      });
+
+      // Calibrate native axis resting baselines on first sight of this device
+      const axesObj = dev.axes || {};
+      let base = nativeAxisBaselines.get(dev.index);
+      if (!base || base.id !== dev.id) {
+        const initial: Record<string, number> = {};
+        for (const axisKey of NATIVE_AXIS_KEYS) {
+          const v = axesObj[axisKey];
+          if (typeof v === 'number' && Number.isFinite(v)) {
+            initial[axisKey] = v;
+          }
+        }
+        base = { id: dev.id, values: initial };
+        nativeAxisBaselines.set(dev.index, base);
+      }
+
+      if (!slot) continue;
+      const displayName = tmpl ? tmpl.shortName : dev.name || dev.id;
+
+      // 1-indexed DirectInput buttons (1..=128)
+      for (const btnNum of dev.pressedButtons || []) {
+        if (!Number.isFinite(btnNum) || btnNum < 1) continue;
+        const ctrl = `button${Math.floor(btnNum)}`;
+        const key = `${slot.js}_${ctrl}`;
+        physicalKeySet.add(key);
+        if (!prevPhysicalKeySet.has(key)) {
+          if (pulseHoldMs > 0) latchedUntil.set(key, now + pulseHoldMs);
+          if (!newlyTriggered) {
+            newlyTriggered = {
+              js: slot.js,
+              ctrl,
+              key,
+              rawLabel: `${displayName} → ${key}`,
+              gamepadId: dev.id || dev.name,
+              gamepadIndex: dev.index,
+              ts: now,
+            };
+          }
+        }
+        if (!activeKeySet.has(key)) {
+          activeKeySet.add(key);
+          activeKeys.push(key);
+        }
+      }
+
+      // DirectInput POV Hats (hat1_up / hat1_right / hat1_down / hat1_left, etc.)
+      for (const hatCtrl of dev.povHats || []) {
+        if (!hatCtrl) continue;
+        const key = `${slot.js}_${hatCtrl}`;
+        physicalKeySet.add(key);
+        if (!prevPhysicalKeySet.has(key)) {
+          if (pulseHoldMs > 0) latchedUntil.set(key, now + pulseHoldMs);
+          if (!newlyTriggered) {
+            newlyTriggered = {
+              js: slot.js,
+              ctrl: hatCtrl,
+              key,
+              rawLabel: `${displayName} → ${key}`,
+              gamepadId: dev.id || dev.name,
+              gamepadIndex: dev.index,
+              ts: now,
+            };
+          }
+        }
+        if (!activeKeySet.has(key)) {
+          activeKeySet.add(key);
+          activeKeys.push(key);
+        }
+      }
+
+      // Exact DirectInput axes (x, y, z, rotx, roty, rotz, slider1, slider2)
+      for (const axisKey of NATIVE_AXIS_KEYS) {
+        const val = axesObj[axisKey];
+        if (typeof val !== 'number' || !Number.isFinite(val)) continue;
+        if (base.values[axisKey] === undefined) {
+          base.values[axisKey] = val;
+        }
+        const rest = base.values[axisKey];
+        if (Math.abs(val - rest) > axisThreshold) {
+          const key = `${slot.js}_${axisKey}`;
+          physicalKeySet.add(key);
+          if (!prevPhysicalKeySet.has(key) && !newlyTriggered) {
+            newlyTriggered = {
+              js: slot.js,
+              ctrl: axisKey,
+              key,
+              rawLabel: `${displayName} → ${key}`,
+              gamepadId: dev.id || dev.name,
+              gamepadIndex: dev.index,
+              ts: now,
+            };
+          }
+          if (!activeKeySet.has(key)) {
+            activeKeySet.add(key);
+            activeKeys.push(key);
+          }
+        }
+      }
+    }
+
+    // Prune baselines for disconnected DirectInput devices
+    const connectedIndices = new Set(list.map((d) => d.index));
+    for (const idx of nativeAxisBaselines.keys()) {
+      if (!connectedIndices.has(idx)) nativeAxisBaselines.delete(idx);
+    }
+
+    activeBackend = 'directinput';
+    return finalizeState('directinput', activeKeys, activeKeySet, physicalKeySet, gamepads, newlyTriggered, now);
+  };
 
   const pollOnce = (): GamepadMonitorState => {
     const rawList = getGamepads() || [];
@@ -198,28 +480,7 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
       if (gp && gp.connected !== false) connected.push(gp);
     }
 
-    const usedSlots = new Set<string>();
-    const slotByGamepadIndex = new Map<number, RigSlot | null>();
-
-    // First honor explicit user manual overrides
-    for (const gp of connected) {
-      const overrideJs = manualOverrides[gp.index];
-      if (overrideJs) {
-        const slot = rigSlots.find((s) => s.js === overrideJs) || null;
-        if (slot) {
-          usedSlots.add(slot.js);
-          slotByGamepadIndex.set(gp.index, slot);
-        }
-      }
-    }
-
-    // Then auto-match remaining connected gamepads
-    for (const gp of connected) {
-      if (slotByGamepadIndex.has(gp.index)) continue;
-      const matched = matchGamepadToSlot(gp.id, rigSlots, devices, usedSlots);
-      if (matched) usedSlots.add(matched.js);
-      slotByGamepadIndex.set(gp.index, matched);
-    }
+    const slotByGamepadIndex = resolveSlotsForDevices(connected);
 
     const activeKeys: string[] = [];
     const activeKeySet = new Set<string>();
@@ -311,76 +572,102 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
       }
     }
 
-    // Keep fast rotary encoder / momentary button pulses visibly lit until their latch expires
-    for (const [key, expiresAt] of latchedUntil.entries()) {
-      if (expiresAt > now) {
-        if (!activeKeySet.has(key)) {
-          activeKeySet.add(key);
-          activeKeys.push(key);
-        }
-      } else {
-        latchedUntil.delete(key);
-      }
-    }
-
     // Prune baselines for disconnected gamepads
     const connectedIndices = new Set(connected.map((g) => g.index));
     for (const idx of axisBaselines.keys()) {
       if (!connectedIndices.has(idx)) axisBaselines.delete(idx);
     }
 
-    if (newlyTriggered) {
-      lastEvent = newlyTriggered;
-    }
-
-    const keysSig = activeKeys.join('|');
-    const gamepadsSig = gamepads
-      .map((g) => `${g.index}:${g.id}:${g.matchedJs || ''}:${g.buttonCount}:${g.axisCount}`)
-      .join('|');
-
-    const state: GamepadMonitorState = {
-      activeKeys,
-      gamepads,
-      lastEvent,
-    };
-
-    if (keysSig !== prevKeysSig || gamepadsSig !== prevGamepadsSig) {
-      prevKeysSig = keysSig;
-      prevGamepadsSig = gamepadsSig;
-      prevPhysicalKeySet = physicalKeySet;
-      opts.onStateChange(state);
-    } else {
-      prevPhysicalKeySet = physicalKeySet;
-    }
-
-    return state;
+    activeBackend = 'web_gamepad';
+    return finalizeState('web_gamepad', activeKeys, activeKeySet, physicalKeySet, gamepads, newlyTriggered, now);
   };
 
-  const loop = () => {
-    if (!running) return;
+  const pollNativeOnce = async (): Promise<GamepadMonitorState> => {
+    const poller = !nativeFailed ? getNativePoller() : null;
+    if (!poller) {
+      return pollOnce();
+    }
+    try {
+      const snapshot = await poller();
+      return processNativeSnapshot(snapshot);
+    } catch {
+      // Automatically fall back to browser Web Gamepad API if native DirectInput is unavailable
+      nativeFailed = true;
+      nativeAxisBaselines.clear();
+      return pollOnce();
+    }
+  };
+
+  const webLoop = () => {
+    if (!running || activeBackend !== 'web_gamepad') return;
     pollOnce();
     if (typeof requestAnimationFrame === 'function') {
-      rafId = requestAnimationFrame(loop);
+      rafId = requestAnimationFrame(webLoop);
     }
   };
 
-  const onGamepadEvent = () => {
-    if (running) pollOnce();
-  };
-
-  const start = () => {
-    if (running) return;
-    running = true;
-    // Reset signatures so initial state is always delivered to subscriber
-    prevKeysSig = '__init__';
-    prevGamepadsSig = '__init__';
+  const startWebLoop = () => {
+    activeBackend = 'web_gamepad';
     if (typeof window !== 'undefined') {
       window.addEventListener('gamepadconnected', onGamepadEvent);
       window.addEventListener('gamepaddisconnected', onGamepadEvent);
     }
     pollOnce();
     if (typeof requestAnimationFrame === 'function') {
-      rafId = requestAnimationFrame(loop);
+      rafId = requestAnimationFrame(webLoop);
+    }
+  };
+
+  const scheduleNativeLoop = () => {
+    if (!running) return;
+    nativeTimerId = setTimeout(async () => {
+      if (!running) return;
+      if (!nativePollInFlight) {
+        nativePollInFlight = true;
+        try {
+          await pollNativeOnce();
+        } finally {
+          nativePollInFlight = false;
+        }
+      }
+      if (!running) return;
+      if (nativeFailed) {
+        startWebLoop();
+      } else {
+        scheduleNativeLoop();
+      }
+    }, nativePollIntervalMs);
+  };
+
+  const onGamepadEvent = () => {
+    if (running && activeBackend === 'web_gamepad') pollOnce();
+  };
+
+  const start = () => {
+    if (running) return;
+    running = true;
+    nativeFailed = false;
+    prevBackend = null;
+    prevKeysSig = '__init__';
+    prevGamepadsSig = '__init__';
+
+    if (getNativePoller()) {
+      activeBackend = 'directinput';
+      nativePollInFlight = true;
+      void pollNativeOnce()
+        .finally(() => {
+          nativePollInFlight = false;
+        })
+        .then(() => {
+          if (!running) return;
+          if (nativeFailed) {
+            startWebLoop();
+          } else {
+            scheduleNativeLoop();
+          }
+        });
+    } else {
+      startWebLoop();
     }
   };
 
@@ -391,20 +678,51 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+    if (nativeTimerId !== null) {
+      clearTimeout(nativeTimerId);
+      nativeTimerId = null;
+    }
     if (typeof window !== 'undefined') {
       window.removeEventListener('gamepadconnected', onGamepadEvent);
       window.removeEventListener('gamepaddisconnected', onGamepadEvent);
     }
     axisBaselines.clear();
+    nativeAxisBaselines.clear();
     latchedUntil.clear();
     prevPhysicalKeySet = new Set();
+    prevBackend = null;
     prevKeysSig = '';
     prevGamepadsSig = '';
   };
 
   const recalibrateAxes = () => {
     axisBaselines.clear();
-    if (running) pollOnce();
+    nativeAxisBaselines.clear();
+    if (running) {
+      if (activeBackend === 'directinput' && !nativeFailed) {
+        void pollNativeOnce();
+      } else {
+        pollOnce();
+      }
+    }
+  };
+
+  const refreshDevices = async (): Promise<number> => {
+    const refresher = !nativeFailed ? getNativeRefresher() : null;
+    if (refresher) {
+      try {
+        const count = await refresher();
+        nativeAxisBaselines.clear();
+        prevGamepadsSig = '__refreshed__';
+        if (running) await pollNativeOnce();
+        return count;
+      } catch {
+        // Fall through to Web Gamepad poll
+      }
+    }
+    prevGamepadsSig = '__refreshed__';
+    const state = pollOnce();
+    return state.gamepads.length;
   };
 
   const updateRig = (
@@ -418,7 +736,13 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
       manualOverrides = { ...nextOverrides };
     }
     prevGamepadsSig = '__rig_updated__';
-    if (running) pollOnce();
+    if (running) {
+      if (activeBackend === 'directinput' && !nativeFailed) {
+        void pollNativeOnce();
+      } else {
+        pollOnce();
+      }
+    }
   };
 
   return {
@@ -426,7 +750,9 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
     stop,
     isRunning: () => running,
     recalibrateAxes,
+    refreshDevices,
     updateRig,
     pollOnce,
+    pollNativeOnce,
   };
 }

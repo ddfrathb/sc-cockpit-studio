@@ -40,6 +40,7 @@ import {
 import {
   createGamepadMonitor,
   type ConnectedGamepadInfo,
+  type GamepadBackend,
   type GamepadMonitorHandle,
   type LiveInputEvent,
 } from '../core/gamepadMonitor';
@@ -191,6 +192,7 @@ export interface CockpitState {
 
   // Live USB Controller / Gamepad & KB/M Input Monitor
   liveUsbEnabled: boolean;
+  liveUsbBackend: GamepadBackend;
   liveUsbAutoSelect: boolean;
   liveActiveKeys: string[];
   liveKbmActiveKeys: string[];
@@ -318,6 +320,7 @@ export interface CockpitState {
   setLiveUsbAutoSelect: (autoSelect: boolean) => void;
   setLiveGamepadOverride: (gamepadIndex: number, jsSlot: string) => void;
   recalibrateLiveUsbAxes: () => void;
+  refreshLiveUsbDevices: () => Promise<void>;
   pressLiveKbmKey: (js: string, ctrl: string, rawLabel: string, autoReleaseMs?: number) => void;
   releaseLiveKbmKey: (js: string, ctrl: string) => void;
 }
@@ -405,6 +408,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     activeChannel: 'LIVE',
 
     liveUsbEnabled: false,
+    liveUsbBackend: 'web_gamepad',
     liveUsbAutoSelect: true,
     liveActiveKeys: [],
     liveKbmActiveKeys: [],
@@ -1320,7 +1324,11 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
 
     setLiveUsbEnabled: (enabled) => {
       if (enabled) {
-        if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+        const hasTauriInvoke =
+          typeof window !== 'undefined' &&
+          Boolean((window as unknown as { __TAURI__?: { core?: { invoke?: unknown } } }).__TAURI__?.core?.invoke);
+        const hasWebGamepad = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function';
+        if (!hasTauriInvoke && !hasWebGamepad) {
           get().showToast('Web Gamepad API is not supported in this browser.', 'warn');
           return;
         }
@@ -1333,6 +1341,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
             onStateChange: (gmState) => {
               const cur = get();
               const nextPatch: Partial<CockpitState> = {
+                liveUsbBackend: gmState.backend,
                 liveActiveKeys: gmState.activeKeys,
                 liveGamepads: gmState.gamepads,
                 liveLastEvent: gmState.lastEvent,
@@ -1352,7 +1361,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           gamepadMonitorHandle.updateRig(s.rigSlots, s.devices, s.liveGamepadOverrides);
         }
         gamepadMonitorHandle.start();
-        set({ liveUsbEnabled: true });
+        set({ liveUsbEnabled: true, liveUsbBackend: hasTauriInvoke ? 'directinput' : 'web_gamepad' });
         get().showToast('🎮 Live Input Monitor active — press any stick, panel, keyboard, or mouse button!', 'success');
       } else {
         gamepadMonitorHandle?.stop();
@@ -1384,6 +1393,16 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
       if (!gamepadMonitorHandle) return;
       gamepadMonitorHandle.recalibrateAxes();
       get().showToast('🎯 Recalibrated resting USB axis baselines', 'info');
+    },
+
+    refreshLiveUsbDevices: async () => {
+      if (!gamepadMonitorHandle) return;
+      try {
+        const count = await gamepadMonitorHandle.refreshDevices();
+        get().showToast(`↻ Scanned USB controllers (${count} detected)`, 'success');
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Could not scan USB controllers.', 'warn');
+      }
     },
 
     pressLiveKbmKey: (js, ctrl, rawLabel, autoReleaseMs) => {

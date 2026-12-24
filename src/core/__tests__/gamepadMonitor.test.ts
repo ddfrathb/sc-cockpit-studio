@@ -4,6 +4,7 @@ import {
   createGamepadMonitor,
   matchGamepadToSlot,
   type GamepadMonitorState,
+  type NativeInputSnapshot,
 } from '../gamepadMonitor';
 import type { DeviceTemplate, RigSlot } from '../../types/cockpit';
 
@@ -246,5 +247,128 @@ describe('Live USB Gamepad / Controller Monitor (gamepadMonitor)', () => {
     expect(after.gamepads[0].matchedJs).toBe('js2');
     expect(after.activeKeys).toEqual(['js2_button1']);
     expect(after.lastEvent?.key).toBe('js2_button1');
+  });
+
+  it('supports Native DirectInput 128-button mode (button34/button41, POV hats, exact SC axes, 350ms latch, and refreshDevices)', async () => {
+    const onStateChange = vi.fn();
+    let nowMs = 20_000;
+    let snapshot: NativeInputSnapshot = {
+      backend: 'directinput',
+      devices: [
+        {
+          index: 0,
+          id: 'VPC Control Panel #1  {02593344-0000-0000-0000-504944564944}',
+          name: 'VPC Control Panel #1',
+          buttonCount: 41,
+          axisCount: 2,
+          pressedButtons: [],
+          axes: { slider1: -1.0, slider2: 0.8 },
+          povHats: [],
+        },
+        {
+          index: 1,
+          id: 'LEFT VPC Stick WarBRD  {80D33344-0000-0000-0000-504944564944}',
+          name: 'LEFT VPC Stick WarBRD',
+          buttonCount: 31,
+          axisCount: 5,
+          pressedButtons: [],
+          axes: { x: 0, y: 0, z: 0 },
+          povHats: [],
+        },
+      ],
+    };
+
+    const refreshNative = vi.fn(async () => 2);
+    const monitor = createGamepadMonitor({
+      rigSlots: virpilFullRig,
+      devices: DEVICES,
+      pulseHoldMs: 350,
+      now: () => nowMs,
+      onStateChange,
+      pollNative: async () => snapshot,
+      refreshNative,
+    });
+
+    // Initial poll calibrates resting slider1=-1.0, slider2=0.8, x/y/z=0 without false positives
+    const s1 = await monitor.pollNativeOnce();
+    expect(s1.backend).toBe('directinput');
+    expect(s1.gamepads.length).toBe(2);
+    expect(s1.gamepads[0].matchedJs).toBe('js4');
+    expect(s1.gamepads[0].buttonCount).toBe(41);
+    expect(s1.gamepads[1].matchedJs).toBe('js2');
+    expect(s1.activeKeys).toEqual([]);
+
+    // Trigger Panel #1 E1 CW (button34) + E3 CW (button41) + Left Stick POV hat1_up + slider1 & x deflection
+    snapshot = {
+      backend: 'directinput',
+      devices: [
+        {
+          ...snapshot.devices[0],
+          pressedButtons: [34, 41],
+          axes: { slider1: -0.1, slider2: 0.8 },
+        },
+        {
+          ...snapshot.devices[1],
+          pressedButtons: [],
+          axes: { x: 0.85, y: 0, z: 0 },
+          povHats: ['hat1_up'],
+        },
+      ],
+    };
+    const s2 = await monitor.pollNativeOnce();
+    expect(s2.backend).toBe('directinput');
+    expect(s2.activeKeys).toContain('js4_button34');
+    expect(s2.activeKeys).toContain('js4_button41');
+    expect(s2.activeKeys).toContain('js4_slider1');
+    expect(s2.activeKeys).toContain('js2_hat1_up');
+    expect(s2.activeKeys).toContain('js2_x');
+
+    // Release rotary encoders 30ms later -> button34, button41, hat1_up remain latched for 350ms
+    nowMs += 30;
+    snapshot = {
+      backend: 'directinput',
+      devices: [
+        { ...snapshot.devices[0], pressedButtons: [], axes: { slider1: -1.0, slider2: 0.8 } },
+        { ...snapshot.devices[1], pressedButtons: [], axes: { x: 0, y: 0, z: 0 }, povHats: [] },
+      ],
+    };
+    const s3 = await monitor.pollNativeOnce();
+    expect(s3.activeKeys).toContain('js4_button34');
+    expect(s3.activeKeys).toContain('js4_button41');
+    expect(s3.activeKeys).toContain('js2_hat1_up');
+
+    // After 350ms latch expires -> all cleared
+    nowMs += 350;
+    const s4 = await monitor.pollNativeOnce();
+    expect(s4.activeKeys).toEqual([]);
+
+    // refreshDevices calls native DirectInput re-enumeration
+    const count = await monitor.refreshDevices();
+    expect(refreshNative).toHaveBeenCalledTimes(1);
+    expect(count).toBe(2);
+  });
+
+  it('falls back cleanly to web_gamepad if native DirectInput poll throws', async () => {
+    const onStateChange = vi.fn();
+    const monitor = createGamepadMonitor({
+      rigSlots: vkbRig,
+      devices: DEVICES,
+      onStateChange,
+      pollNative: async () => {
+        throw new Error('DirectInput is only available on Windows');
+      },
+      getGamepads: () => [
+        mockGamepad({
+          index: 0,
+          id: 'VKBsim Gladiator EVO L (Vendor: 231d Product: 0201)',
+          buttons: [{ pressed: true }],
+          axes: [0, 0],
+        }),
+      ],
+    });
+
+    const res = await monitor.pollNativeOnce();
+    expect(res.backend).toBe('web_gamepad');
+    expect(res.activeKeys).toEqual(['js1_button1']);
   });
 });

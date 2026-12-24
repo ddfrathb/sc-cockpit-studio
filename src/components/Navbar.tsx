@@ -36,6 +36,7 @@ export const Navbar: React.FC = () => {
     rigSlots,
     devices,
     liveUsbEnabled,
+    liveUsbBackend,
     liveUsbAutoSelect,
     liveGamepads,
     liveLastEvent,
@@ -44,6 +45,7 @@ export const Navbar: React.FC = () => {
     setLiveUsbAutoSelect,
     setLiveGamepadOverride,
     recalibrateLiveUsbAxes,
+    refreshLiveUsbDevices,
   } = useCockpitStore();
 
   const [profOpen, setProfOpen] = useState(false);
@@ -476,6 +478,38 @@ export const Navbar: React.FC = () => {
                 </div>
               </div>
 
+              {/* Backend Status Pill + Scan USB (Native DirectInput) */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 6,
+                  marginBottom: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                {liveUsbBackend === 'directinput' ? (
+                  <span className="mode-pill local" style={{ padding: '2px 8px', fontSize: 10.5, cursor: 'default' }}>
+                    <span className="mode-dot" />
+                    ⚡ Native DirectInput (128-btn)
+                  </span>
+                ) : (
+                  <span className="mode-pill web" style={{ padding: '2px 8px', fontSize: 10.5, cursor: 'default' }}>
+                    🌐 Browser Gamepad API (32-btn cap)
+                  </span>
+                )}
+                {liveUsbEnabled && liveUsbBackend === 'directinput' && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => void refreshLiveUsbDevices()}
+                    title="Re-scan plugged-in Windows DirectInput USB controllers"
+                  >
+                    ↻ Scan USB
+                  </button>
+                )}
+              </div>
+
               <label
                 style={{
                   display: 'flex',
@@ -571,8 +605,8 @@ export const Navbar: React.FC = () => {
                 </div>
               )}
 
-              {/* 32-Button DirectInput Cap Notice (e.g. VPC Panel #1 E1–E3 button33–41) */}
-              {has32BtnCapDevice && (
+              {/* 32-Button Browser Cap Notice (only in web_gamepad mode) */}
+              {liveUsbBackend === 'web_gamepad' && has32BtnCapDevice && (
                 <div
                   style={{
                     marginTop: 8,
