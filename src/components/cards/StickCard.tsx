@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { Binding, DeviceControl, DeviceGroup, DeviceTemplate, RigSlot } from '../../types/cockpit';
-import { getCachedConflicts, useCockpitStore } from '../../store/useCockpitStore';
+import { getCachedConflicts, resolveLearnedCtrl, useCockpitStore } from '../../store/useCockpitStore';
 import { getConflictsForControl } from '../../core/scXml';
 import { HoverTooltip, type TooltipAnchorRect } from '../HoverTooltip';
 import { DeviceCardFrame } from './DeviceCardFrame';
@@ -34,8 +34,10 @@ export const ControlNode: React.FC<{
   label: string;
   bindings: Binding[];
   guardedLift?: boolean;
+  verified?: boolean;
+  isLearned?: boolean;
   onHover?: (on: boolean) => void;
-}> = ({ js, ctrl, label, bindings, guardedLift, onHover }) => {
+}> = ({ js, ctrl, label, bindings, guardedLift, verified, isLearned, onHover }) => {
   const {
     bindings: allBindings,
     selectedKey,
@@ -52,9 +54,11 @@ export const ControlNode: React.FC<{
   const isLivePressed = useCockpitStore(
     (s) => s.liveActiveKeys.includes(key) || s.liveKbmActiveKeys.includes(key)
   );
+  const isSeenLive = useCockpitStore((s) => Boolean(s.seenLiveKeys[key]));
   const liveUsbEnabled = useCockpitStore((s) => s.liveUsbEnabled);
   const liveAxisVal = useCockpitStore((s) => (isAnalogAxis ? s.liveAxisValues[key] : undefined));
   const liveUsbBackend = useCockpitStore((s) => s.liveUsbBackend);
+  const showUnverified = verified === false && !isLearned && !isSeenLive;
   const isSelected = selectedKey === key;
   const q = searchQuery.trim().toLowerCase();
   const [hoverAnchor, setHoverAnchor] = useState<TooltipAnchorRect | null>(null);
@@ -133,6 +137,11 @@ export const ControlNode: React.FC<{
         <div className="node-top">
           <span>{label}</span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+            {showUnverified && (
+              <span className="unverified-tag" title="Unverified button number — test with Live Input or Learn">
+                ⚠
+              </span>
+            )}
             {guardedLift && <span className="guarded-tag">GUARD</span>}
             {hasConflict && <span className="conflict-badge">⚠️</span>}
             {isGhub ? (
@@ -235,6 +244,22 @@ export const ControlNode: React.FC<{
             Logitech G HUB programmable button — does not send raw Windows/SC input until mapped to a key in G HUB.
           </div>
         )}
+        {showUnverified && (
+          <div
+            style={{
+              marginTop: 6,
+              padding: '5px 7px',
+              borderRadius: 6,
+              background: 'rgba(245, 158, 11, 0.14)',
+              border: '1px solid rgba(245, 158, 11, 0.45)',
+              color: '#fde68a',
+              fontSize: 10.5,
+              lineHeight: 1.35,
+            }}
+          >
+            ⚠ unverified — test with Live Input or double-click and use <b>🎯 Learn</b> to record its real button number.
+          </div>
+        )}
         {isOver32BtnInWeb && (
           <div
             style={{
@@ -262,7 +287,7 @@ export const ControlNode: React.FC<{
 };
 
 export const StickCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ slot, tmpl }) => {
-  const { bindings, selectedKey, selectControl } = useCockpitStore();
+  const { bindings, selectedKey, selectControl, learnedControls } = useCockpitStore();
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null);
 
@@ -283,13 +308,17 @@ export const StickCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ s
     const isHl = hoveredGroupId === g.id;
     const renderCtrl = (c: DeviceControl) => {
       const pinId = c.pinId || g.id;
+      const effectiveCtrl = resolveLearnedCtrl(learnedControls, tmpl.id, c.ctrl);
+      const isLearned = Boolean(learnedControls[tmpl.id]?.[c.ctrl]);
       return (
         <ControlNode
           key={c.ctrl}
           js={slot.js}
-          ctrl={c.ctrl}
+          ctrl={effectiveCtrl}
           label={c.label}
-          bindings={byCtrl.get(c.ctrl) || []}
+          verified={(c as DeviceControl & { verified?: boolean }).verified}
+          isLearned={isLearned}
+          bindings={byCtrl.get(effectiveCtrl) || []}
           onHover={(on) => {
             setHoveredPinId(on ? pinId : null);
             setHoveredGroupId(on ? g.id : null);
@@ -382,15 +411,21 @@ export const StickCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ s
             <div className="ctrl-group-title" style={{ marginBottom: 2 }}>
               {tmpl.id.toLowerCase().includes('throttle') ? 'Throttle & Analog Axes' : 'Axes'}
             </div>
-            {(tmpl.axes || []).map((a) => (
-              <ControlNode
-                key={a.ctrl}
-                js={slot.js}
-                ctrl={a.ctrl}
-                label={a.label}
-                bindings={byCtrl.get(a.ctrl) || []}
-              />
-            ))}
+            {(tmpl.axes || []).map((a) => {
+              const effectiveCtrl = resolveLearnedCtrl(learnedControls, tmpl.id, a.ctrl);
+              const isLearned = Boolean(learnedControls[tmpl.id]?.[a.ctrl]);
+              return (
+                <ControlNode
+                  key={a.ctrl}
+                  js={slot.js}
+                  ctrl={effectiveCtrl}
+                  label={a.label}
+                  verified={(a as DeviceControl & { verified?: boolean }).verified}
+                  isLearned={isLearned}
+                  bindings={byCtrl.get(effectiveCtrl) || []}
+                />
+              );
+            })}
           </div>
         </div>
 

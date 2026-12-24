@@ -150,6 +150,37 @@ describe('Star Citizen 5.0 DOM-preserving XML engine', () => {
     expect(parsed.rigSlots.find((s) => s.js === 'js3')?.templateId).toBe('vpc_cm3_throttle');
   });
 
+  it('auto-detects Gunfighter SCG, HOTAS Warthog, and VKB T-Rudder and preserves imported Product strings when template product is empty', () => {
+    const importedXml = `<ActionMaps>
+  <ActionProfiles version="1" optionsVersion="2" rebindVersion="2" profileName="default">
+    <CustomisationUIHeader label="default" image=""/>
+    <options type="joystick" instance="1" Product="VKB-Sim Gunfighter Modern SCG L  {1111231D-0000-0000-0000-504944564944}"/>
+    <options type="joystick" instance="2" Product="Joystick - HOTAS Warthog {0402044F-0000-0000-0000-504944564944}"/>
+    <options type="joystick" instance="3" Product="VKB-Sim T-Rudder  {2222231D-0000-0000-0000-504944564944}"/>
+    <actionmap name="spaceship_movement">
+      <action name="v_afterburner"><rebind input="js1_button1"/></action>
+      <action name="v_roll"><rebind input="js3_z"/></action>
+    </actionmap>
+  </ActionProfiles>
+</ActionMaps>`;
+
+    const parsed = parseScXml(importedXml, DEVICES, CATALOG, [], false);
+    expect(parsed.rigSlots.find((s) => s.js === 'js1')?.templateId).toBe('vkb_gunfighter_scg_l');
+    expect(parsed.rigSlots.find((s) => s.js === 'js2')?.templateId).toBe('tm_warthog_stick');
+    expect(parsed.rigSlots.find((s) => s.js === 'js3')?.templateId).toBe('vkb_trudder_mk5');
+
+    // Patching back MUST preserve the real imported Product strings verbatim for empty-product templates
+    const patched = patchScXml(parsed.bindings, parsed.rigSlots, DEVICES, {
+      target: 'active_game',
+      profileName: 'default',
+      includeKbmCustom: false,
+      originalRawXml: importedXml,
+    });
+    expect(patched).toContain('Product="VKB-Sim Gunfighter Modern SCG L  {1111231D-0000-0000-0000-504944564944}"');
+    expect(patched).toContain('Product="Joystick - HOTAS Warthog {0402044F-0000-0000-0000-504944564944}"');
+    expect(patched).toContain('Product="VKB-Sim T-Rudder  {2222231D-0000-0000-0000-504944564944}"');
+  });
+
   it('preserves <deviceoptions>, <options> curves, Tobii/headtracking, gamepad, activationMode, multiTap, and explicit unbinds on DOM patch', () => {
     const parsed = parseScXml(SAMPLE_SC_XML, DEVICES, CATALOG, [], true);
 

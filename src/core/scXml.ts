@@ -430,7 +430,9 @@ export function patchScXml(
           const optEl = doc.createElement('options');
           optEl.setAttribute('type', 'joystick');
           optEl.setAttribute('instance', inst);
-          optEl.setAttribute('Product', tmpl.product);
+          if (tmpl.product) {
+            optEl.setAttribute('Product', tmpl.product);
+          }
           if (firstActionMap) container.insertBefore(optEl, firstActionMap);
           else container.appendChild(optEl);
         }
@@ -526,8 +528,9 @@ export function patchScXml(
   for (const sl of jsSlots) {
     const tmpl = devices[sl.templateId];
     if (!tmpl) continue;
+    const prodAttr = tmpl.product ? ` Product="${escapeXmlAttr(tmpl.product)}"` : '';
     lines.push(
-      ` <options type="joystick" instance="${escapeXmlAttr(sl.js.slice(2))}" Product="${escapeXmlAttr(tmpl.product)}"/>`
+      ` <options type="joystick" instance="${escapeXmlAttr(sl.js.slice(2))}"${prodAttr}/>`
     );
   }
   lines.push(` <modifiers />`);

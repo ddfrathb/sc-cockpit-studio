@@ -90,6 +90,8 @@ export const App: React.FC = () => {
     undo,
     redo,
     deselectControl,
+    learningTarget,
+    cancelLearnControl,
     initAppStartup,
     importXmlText,
     importShareCode,
@@ -267,12 +269,13 @@ export const App: React.FC = () => {
         e.preventDefault();
         redo();
       } else if (e.key === 'Escape') {
-        deselectControl();
+        if (learningTarget) cancelLearnControl();
+        else deselectControl();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo, deselectControl]);
+  }, [undo, redo, deselectControl, learningTarget, cancelLearnControl]);
 
   const conflicts = useMemo(() => getCachedConflicts(bindings), [bindings]);
 

@@ -2400,7 +2400,7 @@
     "kind": "pedals",
     "imageKey": "pedals",
     "product": "VPC ACE-Torq Rudder  {01F93344-0000-0000-0000-504944564944}",
-    "productRegex": "Torq|Rudder|Pedal|Crosswind",
+    "productRegex": "Torq|^(?!.*(?:VKB|T-?Rudder)).*(?:Rudder|Pedal|Crosswind)",
     "axes": [
       {
         "ctrl": "z",
@@ -4518,5 +4518,478 @@
         ]
       }
     ]
+  },
+  "vkb_gunfighter_scg_l": {
+    "id": "vkb_gunfighter_scg_l",
+    "name": "VKB Gunfighter Mk.IV — SCG Premium (Left)",
+    "shortName": "Gunfighter SCG L",
+    "brand": "VKB",
+    "side": "left",
+    "kind": "stick",
+    "imageKey": null,
+    "product": "",
+    "productRegex": "VKB.*Gunfighter|Gunfighter.*SCG|GF.*SCG",
+    "pins": [],
+    "axes": [
+      {
+        "ctrl": "x",
+        "label": "X Axis (L/R)",
+        "role": "left_axis_x"
+      },
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Fwd/Back)",
+        "role": "left_axis_y"
+      },
+      {
+        "ctrl": "rotz",
+        "label": "Z Twist (rotz)",
+        "role": "left_axis_twist",
+        "verified": false
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "a4",
+        "title": "A4 Hat (Top Outer 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button11",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_top_hat_up",
+            "verified": false
+          },
+          {
+            "ctrl": "button14",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_top_hat_left",
+            "verified": false
+          },
+          {
+            "ctrl": "button15",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_top_hat_press",
+            "verified": false
+          },
+          {
+            "ctrl": "button12",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_top_hat_right",
+            "verified": false
+          },
+          {
+            "ctrl": "button13",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_top_hat_down",
+            "verified": false
+          }
+        ]
+      },
+      {
+        "id": "rapid",
+        "title": "Rapid-Fire Trigger (Upper)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button21",
+            "label": "Push Fwd",
+            "role": "left_side_fwd",
+            "verified": false
+          },
+          {
+            "ctrl": "button22",
+            "label": "Pull Back",
+            "role": "left_side_back",
+            "verified": false
+          }
+        ]
+      },
+      {
+        "id": "trig",
+        "title": "Main 2-Stage Trigger",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Stage 1",
+            "role": "left_trigger_1"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Stage 2 (Deep)",
+            "role": "left_trigger_2"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "face",
+        "title": "Face, Index & Pinky Buttons",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button3",
+            "label": "A2 Red",
+            "role": "left_red_btn",
+            "verified": false
+          },
+          {
+            "ctrl": "button4",
+            "label": "B1 Index",
+            "role": "left_black_btn",
+            "verified": false
+          },
+          {
+            "ctrl": "button5",
+            "label": "D1 Pinky",
+            "role": "left_pinky_btn",
+            "verified": false
+          }
+        ]
+      },
+      {
+        "id": "a1",
+        "title": "A1 Analog Mini-Stick / POV",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "rotx",
+            "label": "Mini X",
+            "role": "left_mini_x",
+            "verified": false
+          },
+          {
+            "ctrl": "roty",
+            "label": "Mini Y",
+            "role": "left_mini_y",
+            "verified": false
+          },
+          {
+            "ctrl": "button23",
+            "label": "A1 Push",
+            "role": "left_mini_press",
+            "verified": false
+          }
+        ]
+      },
+      {
+        "id": "a3",
+        "title": "A3 Hat (Mid 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button6",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_mid_hat_up",
+            "verified": false
+          },
+          {
+            "ctrl": "button9",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_mid_hat_left",
+            "verified": false
+          },
+          {
+            "ctrl": "button10",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_mid_hat_press",
+            "verified": false
+          },
+          {
+            "ctrl": "button7",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_mid_hat_right",
+            "verified": false
+          },
+          {
+            "ctrl": "button8",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_mid_hat_down",
+            "verified": false
+          }
+        ]
+      },
+      {
+        "id": "c1",
+        "title": "C1 Thumb Hat (Lower 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button16",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_thumb_hat_up",
+            "verified": false
+          },
+          {
+            "ctrl": "button19",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_thumb_hat_left",
+            "verified": false
+          },
+          {
+            "ctrl": "button20",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_thumb_hat_press",
+            "verified": false
+          },
+          {
+            "ctrl": "button17",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_thumb_hat_right",
+            "verified": false
+          },
+          {
+            "ctrl": "button18",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_thumb_hat_down",
+            "verified": false
+          }
+        ]
+      }
+    ]
+  },
+  "tm_warthog_stick": {
+    "id": "tm_warthog_stick",
+    "name": "Thrustmaster HOTAS Warthog Joystick",
+    "shortName": "Warthog Stick",
+    "brand": "Thrustmaster",
+    "side": "right",
+    "kind": "stick",
+    "imageKey": null,
+    "product": "Joystick - HOTAS Warthog {0402044F-0000-0000-0000-504944564944}",
+    "productRegex": "HOTAS\\s*Warthog|Warthog.*Stick",
+    "pins": [],
+    "axes": [
+      {
+        "ctrl": "x",
+        "label": "X Axis (Roll / Yaw)",
+        "role": "right_axis_x"
+      },
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Pitch)",
+        "role": "right_axis_y"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "trig",
+        "title": "Main 2-Stage Trigger",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Stage 1",
+            "role": "right_trigger_1"
+          },
+          {
+            "ctrl": "button6",
+            "label": "Stage 2 (Deep)",
+            "role": "right_trigger_2"
+          }
+        ]
+      },
+      {
+        "id": "tms",
+        "title": "TMS Hat (Target Mgmt 4-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button7",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_top_hat_up"
+          },
+          {
+            "ctrl": "button10",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_top_hat_left"
+          },
+          {
+            "ctrl": "button8",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_top_hat_right"
+          },
+          {
+            "ctrl": "button9",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_top_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "dms",
+        "title": "DMS Hat (Data Mgmt 4-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button11",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_mid_hat_up"
+          },
+          {
+            "ctrl": "button14",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_mid_hat_left"
+          },
+          {
+            "ctrl": "button12",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_mid_hat_right"
+          },
+          {
+            "ctrl": "button13",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_mid_hat_down"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "grip_btns",
+        "title": "Weapon Release, NWS, Paddle & Pinky",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button2",
+            "label": "Weapon Release",
+            "role": "right_red_btn"
+          },
+          {
+            "ctrl": "button3",
+            "label": "Pinky / NWS",
+            "role": "right_pinky_btn",
+            "verified": false
+          },
+          {
+            "ctrl": "button4",
+            "label": "Paddle Lever",
+            "role": "right_brake_btn",
+            "verified": false
+          },
+          {
+            "ctrl": "button5",
+            "label": "Master Mode / Thumb",
+            "role": "right_black_btn",
+            "verified": false
+          }
+        ]
+      },
+      {
+        "id": "trim",
+        "title": "Trim / POV Hat (8-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "hat1_up",
+            "label": "POV Up",
+            "pos": "up",
+            "role": "right_pov_up"
+          },
+          {
+            "ctrl": "hat1_left",
+            "label": "POV Left",
+            "pos": "left",
+            "role": "right_pov_left"
+          },
+          {
+            "ctrl": "hat1_right",
+            "label": "POV Right",
+            "pos": "right",
+            "role": "right_pov_right"
+          },
+          {
+            "ctrl": "hat1_down",
+            "label": "POV Down",
+            "pos": "down",
+            "role": "right_pov_down"
+          }
+        ]
+      },
+      {
+        "id": "cms",
+        "title": "CMS Hat (Countermeasures 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button15",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_thumb_hat_up"
+          },
+          {
+            "ctrl": "button18",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_thumb_hat_left"
+          },
+          {
+            "ctrl": "button19",
+            "label": "Press",
+            "pos": "press",
+            "role": "right_thumb_hat_press"
+          },
+          {
+            "ctrl": "button16",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_thumb_hat_right"
+          },
+          {
+            "ctrl": "button17",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_thumb_hat_down"
+          }
+        ]
+      }
+    ]
+  },
+  "vkb_trudder_mk5": {
+    "id": "vkb_trudder_mk5",
+    "name": "VKB T-Rudder Mk.V Pedals",
+    "shortName": "VKB T-Rudder",
+    "brand": "VKB",
+    "side": "pedals",
+    "kind": "pedals",
+    "imageKey": null,
+    "product": "",
+    "productRegex": "T-?Rudder|VKB.*Rudder",
+    "pins": [],
+    "axes": [
+      {
+        "ctrl": "z",
+        "label": "Rudder Axis (Z)",
+        "role": "pedal_roll",
+        "verified": false
+      }
+    ],
+    "outerGroups": [],
+    "innerGroups": []
   }
 }

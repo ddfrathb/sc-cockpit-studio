@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { getCachedConflicts, useCockpitStore } from '../store/useCockpitStore';
+import { getCachedConflicts, resolveLearnedCtrl, useCockpitStore, type LearnedControlMap } from '../store/useCockpitStore';
 import { G502X_SVG } from '../core/g502xSvg';
 import { UNBIND_CTRL, getConflictsForControl } from '../core/scXml';
 import { PANEL1_ZONES } from './cards/Panel1Card';
@@ -7,21 +7,24 @@ import type { ActivationMode, DeviceControl, DeviceGroup, DeviceTemplate } from 
 
 function findControlCluster(
   tmpl: DeviceTemplate | undefined,
-  ctrl: string
-): { id: string; title: string; controls: DeviceControl[] } | null {
+  ctrl: string,
+  learnedControls: LearnedControlMap
+): { id: string; title: string; controls: DeviceControl[]; isAxisGroup?: boolean } | null {
   if (!tmpl) return null;
+  const matchesCtrl = (c: DeviceControl) =>
+    c.ctrl === ctrl || resolveLearnedCtrl(learnedControls, tmpl.id, c.ctrl) === ctrl;
   if (tmpl.kind === 'panel1') {
     for (const z of PANEL1_ZONES) {
-      if (z.controls.some((c) => c.ctrl === ctrl)) {
+      if (z.controls.some(matchesCtrl)) {
         return { id: z.id, title: z.title, controls: z.controls };
       }
     }
   }
   for (const g of [...(tmpl.outerGroups || []), ...(tmpl.innerGroups || [])]) {
-    if (g.controls.some((c) => c.ctrl === ctrl)) return g;
+    if (g.controls.some(matchesCtrl)) return g;
   }
-  if (tmpl.axes?.some((a) => a.ctrl === ctrl)) {
-    return { id: 'axes', title: 'Axes', controls: tmpl.axes };
+  if (tmpl.axes?.some(matchesCtrl)) {
+    return { id: 'axes', title: 'Axes', controls: tmpl.axes, isAxisGroup: true };
   }
   return null;
 }
@@ -54,6 +57,12 @@ export const EditorDrawer: React.FC = () => {
     convertBindingToUnbind,
     removeBindingFromControl,
     assignUnmappedToControl,
+    learnedControls,
+    seenLiveKeys,
+    learningTarget,
+    armLearnControl,
+    cancelLearnControl,
+    resetLearnedControls,
   } = useCockpitStore();
 
   const [actionQuery, setActionQuery] = useState('');
@@ -92,8 +101,24 @@ export const EditorDrawer: React.FC = () => {
   const { js, ctrl } = parsedSel;
   const slot = rigSlots.find((s) => s.js === js);
   const tmpl = slot ? devices[slot.templateId] : undefined;
-  const cluster = findControlCluster(tmpl, ctrl);
-  const ctrlInfo = cluster?.controls.find((c) => c.ctrl === ctrl);
+  const cluster = findControlCluster(tmpl, ctrl, learnedControls);
+  const ctrlInfo = cluster?.controls.find(
+    (c) => c.ctrl === ctrl || resolveLearnedCtrl(learnedControls, tmpl?.id, c.ctrl) === ctrl
+  );
+  const defaultCtrl = ctrlInfo?.ctrl || ctrl;
+  const isAxisControl = Boolean(cluster?.isAxisGroup);
+  const isUsbDevice = /^js\d+$/i.test(js);
+  const templateLearnedCount = tmpl ? Object.keys(learnedControls[tmpl.id] || {}).length : 0;
+  const isLearnedCtrl = Boolean(tmpl && learnedControls[tmpl.id]?.[defaultCtrl]);
+  const isSeenLive = Boolean(seenLiveKeys[`${js}_${ctrl}`]);
+  const showUnverified =
+    (ctrlInfo as (DeviceControl & { verified?: boolean }) | undefined)?.verified === false &&
+    !isLearnedCtrl &&
+    !isSeenLive;
+  const isArmedHere =
+    Boolean(learningTarget) &&
+    learningTarget?.js === js &&
+    learningTarget?.defaultCtrl === defaultCtrl;
   const ctrlBinds = bindings.filter((b) => !b.unbind && b.js === js && (b.ctrl === ctrl || b.rawCtrl === ctrl));
   const deviceUnbinds = bindings.filter((b) => b.js === js && (b.unbind || b.ctrl === UNBIND_CTRL));
   const ctrlConflicts = getConflictsForControl(allConflicts, js, ctrl);
@@ -209,13 +234,14 @@ export const EditorDrawer: React.FC = () => {
             {cluster ? (
               <div className="cluster-pills">
                 {cluster.controls.map((c) => {
-                  const cb = bindings.filter((b) => !b.unbind && b.js === js && b.ctrl === c.ctrl);
-                  const hasC = getConflictsForControl(allConflicts, js, c.ctrl).length > 0;
+                  const effCtrl = resolveLearnedCtrl(learnedControls, tmpl?.id, c.ctrl);
+                  const cb = bindings.filter((b) => !b.unbind && b.js === js && b.ctrl === effCtrl);
+                  const hasC = getConflictsForControl(allConflicts, js, effCtrl).length > 0;
                   return (
                     <button
                       key={c.ctrl}
-                      className={`cluster-pill ${c.ctrl === ctrl ? 'active' : ''}`}
-                      onClick={() => selectControl(js, c.ctrl, true)}
+                      className={`cluster-pill ${effCtrl === ctrl ? 'active' : ''}`}
+                      onClick={() => selectControl(js, effCtrl, true)}
                     >
                       <span style={{ fontWeight: 700 }}>
                         {hasC ? '⚠️ ' : ''}
@@ -248,8 +274,64 @@ export const EditorDrawer: React.FC = () => {
           </div>
         )}
 
+        {/* Armed Learn Mode Banner */}
+        {learningTarget && (
+          <div className="learn-armed-banner">
+            <div style={{ fontSize: 11.5, color: '#d1fae5', lineHeight: 1.35 }}>
+              <b>🎯 Learn Armed:</b>{' '}
+              {learningTarget.isAxis
+                ? `Move the physical axis for "${learningTarget.label}" on ${learningTarget.js}…`
+                : `Press the physical button for "${learningTarget.label}" on ${learningTarget.js}…`}
+            </div>
+            <button className="btn btn-sm btn-danger" onClick={cancelLearnControl}>
+              Cancel
+            </button>
+          </div>
+        )}
+
+        {/* Unverified Control Notice */}
+        {showUnverified && !isArmedHere && (
+          <div
+            style={{
+              padding: '8px 10px',
+              borderRadius: 9,
+              background: 'rgba(245, 158, 11, 0.12)',
+              border: '1px solid rgba(245, 158, 11, 0.42)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <div style={{ fontSize: 11, color: '#fde68a', lineHeight: 1.35 }}>
+              ⚠ <b>Unverified button number</b> (hardware numbering varies). Press it in Live Input or click Learn.
+            </div>
+            {isUsbDevice && (
+              <button
+                className="btn btn-sm btn-amber"
+                onClick={() => armLearnControl(js, defaultCtrl, ctrlInfo?.label || ctrl, isAxisControl)}
+              >
+                🎯 Learn
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Quick Toolbar */}
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {isUsbDevice && (
+            <button
+              className={`btn btn-sm ${isArmedHere ? 'btn-green' : 'btn-amber'}`}
+              onClick={() =>
+                isArmedHere
+                  ? cancelLearnControl()
+                  : armLearnControl(js, defaultCtrl, ctrlInfo?.label || ctrl, isAxisControl)
+              }
+              title="Press the physical control on your device to record its real Star Citizen button/axis number"
+            >
+              {isArmedHere ? '🎯 Listening…' : '🎯 Learn'}
+            </button>
+          )}
           <button className="btn btn-sm" onClick={() => startSwapControl(js, ctrl)}>
             ⇄ Swap Control
           </button>
@@ -260,6 +342,15 @@ export const EditorDrawer: React.FC = () => {
           >
             🗑️ Clear ({ctrlBinds.length})
           </button>
+          {tmpl && templateLearnedCount > 0 && (
+            <button
+              className="btn btn-sm btn-ghost"
+              onClick={() => resetLearnedControls(tmpl.id)}
+              title={`Reset ${templateLearnedCount} learned button override(s) for ${tmpl.shortName}`}
+            >
+              ↺ Reset Learned ({templateLearnedCount})
+            </button>
+          )}
           <button className="btn btn-sm btn-ghost" onClick={deselectControl}>
             Deselect
           </button>

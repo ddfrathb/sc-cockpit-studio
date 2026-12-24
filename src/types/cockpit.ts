@@ -27,6 +27,8 @@ export interface DeviceControl {
   pos?: 'up' | 'left' | 'press' | 'right' | 'down';
   pinId?: string;
   role?: string;
+  /** False when default DirectInput button/axis numbering is user-configurable or not confirmed by two sources */
+  verified?: boolean;
 }
 
 export interface DeviceGroup {

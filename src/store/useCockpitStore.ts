@@ -54,6 +54,48 @@ const DEFAULT_KBM = startersJson.defaultKbmBindings as unknown as Binding[];
 const LS_KEY = 'sc_cockpit_studio_v1_prefs';
 const LS_SNAPSHOT_KEY = 'sc_cockpit_studio_v1_snapshot';
 const LS_PERSONAL_PRESETS_KEY = 'sc_cockpit_studio_v1_personal_presets';
+const LS_LEARNED_CONTROLS_KEY = 'sc_cockpit_studio_v1_learned_controls';
+
+export type LearnedControlMap = Record<string, Record<string, string>>;
+
+export interface LearningTarget {
+  js: string;
+  templateId: string;
+  defaultCtrl: string;
+  label: string;
+  isAxis: boolean;
+  baselineAxes: Record<string, number>;
+  armedAt: number;
+}
+
+function loadLearnedControls(): LearnedControlMap {
+  try {
+    const raw = localStorage.getItem(LS_LEARNED_CONTROLS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return parsed as LearnedControlMap;
+  } catch {
+    return {};
+  }
+}
+
+function persistLearnedControls(map: LearnedControlMap): void {
+  try {
+    localStorage.setItem(LS_LEARNED_CONTROLS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function resolveLearnedCtrl(
+  learnedControls: LearnedControlMap,
+  templateId: string | undefined,
+  defaultCtrl: string
+): string {
+  if (!templateId) return defaultCtrl;
+  return learnedControls[templateId]?.[defaultCtrl] || defaultCtrl;
+}
 
 export type ScFolderScanState = 'unconnected' | 'scanning' | 'scanned' | 'empty';
 
@@ -310,6 +352,11 @@ export interface CockpitState {
   liveLastEvent: LiveInputEvent | null;
   liveGamepadOverrides: Record<number, string>;
 
+  // Per-template learned physical control overrides (localStorage only) & Learn mode
+  learnedControls: LearnedControlMap;
+  seenLiveKeys: Record<string, boolean>;
+  learningTarget: LearningTarget | null;
+
   // Desk Layout & Focus Mode
   layoutMode: LayoutMode;
   cardLayouts: Record<string, CardLayout>;
@@ -438,9 +485,16 @@ export interface CockpitState {
   refreshLiveUsbDevices: () => Promise<void>;
   pressLiveKbmKey: (js: string, ctrl: string, rawLabel: string, autoReleaseMs?: number) => void;
   releaseLiveKbmKey: (js: string, ctrl: string) => void;
+
+  // Learn Buttons mode actions
+  armLearnControl: (js: string, defaultCtrl: string, label: string, isAxis?: boolean) => void;
+  cancelLearnControl: () => void;
+  completeLearnControl: (realCtrl: string) => void;
+  resetLearnedControls: (templateId?: string) => void;
 }
 
 const initialPersonalPresets = typeof window !== 'undefined' ? loadPersonalPresets() : [];
+const initialLearnedControls = typeof window !== 'undefined' ? loadLearnedControls() : {};
 const initialPersonalProfiles = initialPersonalPresets.map(personalPresetToProfile);
 const initialProfiles = [...initialPersonalProfiles, ...buildStarterManagedList()];
 const defaultProfile = initialProfiles.find((p) => p.id === startersJson.defaultProfileId) || initialProfiles[0];
@@ -572,6 +626,10 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     liveGamepads: [],
     liveLastEvent: null,
     liveGamepadOverrides: {},
+
+    learnedControls: initialLearnedControls,
+    seenLiveKeys: {},
+    learningTarget: null,
 
     layoutMode: initialLayoutMode,
     cardLayouts: initialCardLayouts,
@@ -1034,6 +1092,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         layoutMode: s.layoutMode,
         cardLayouts: s.cardLayouts,
         savedLayouts: s.savedLayouts,
+        learnedControls: s.learnedControls,
       };
       triggerFileDownload(`${safe}.cockpit.json`, JSON.stringify(bundle, null, 2), 'application/json');
       get().showToast(`💾 Exported Cockpit Bundle (${safe}.cockpit.json — keybinds + devices + desk layout)`, 'success');
@@ -1050,6 +1109,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           layoutMode?: LayoutMode;
           cardLayouts?: Record<string, CardLayout>;
           savedLayouts?: SavedLayoutPreset[];
+          learnedControls?: LearnedControlMap;
         };
         if (parsed.format !== 'sccs_cockpit_bundle' || !Array.isArray(parsed.rigSlots) || !Array.isArray(parsed.bindings)) {
           get().showToast(`"${fileName}" is not a valid .cockpit.json bundle.`, 'warn');
@@ -1071,6 +1131,16 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           bindings: structuredClone(parsed.bindings),
           dirty: false,
         };
+        if (parsed.learnedControls && typeof parsed.learnedControls === 'object' && !Array.isArray(parsed.learnedControls)) {
+          const mergedLearned: LearnedControlMap = { ...get().learnedControls };
+          for (const [tid, mapping] of Object.entries(parsed.learnedControls)) {
+            if (mapping && typeof mapping === 'object') {
+              mergedLearned[tid] = { ...(mergedLearned[tid] || {}), ...mapping };
+            }
+          }
+          persistLearnedControls(mergedLearned);
+          set({ learnedControls: mergedLearned });
+        }
         set((s) => ({
           managedProfiles: [newProf, ...s.managedProfiles],
           profileLayouts: {
@@ -1647,14 +1717,72 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
             manualOverrides: s.liveGamepadOverrides,
             onStateChange: (gmState) => {
               const cur = get();
+              const nextSeen = { ...cur.seenLiveKeys };
+              let seenChanged = false;
+              for (const ak of gmState.activeKeys) {
+                if (!nextSeen[ak]) {
+                  nextSeen[ak] = true;
+                  seenChanged = true;
+                }
+              }
+
+              // Check armed Learn Buttons mode BEFORE auto-select
+              const lt = cur.learningTarget;
+              if (lt) {
+                if (lt.isAxis) {
+                  let bestCtrl: string | null = null;
+                  let bestDelta = 24; // require >= 25% movement from resting baseline
+                  const prefix = `${lt.js}_`;
+                  for (const [k, val] of Object.entries(gmState.axisValues || {})) {
+                    if (!k.startsWith(prefix)) continue;
+                    const base = lt.baselineAxes[k] ?? 0;
+                    const delta = Math.abs(val - base);
+                    if (delta > bestDelta) {
+                      bestDelta = delta;
+                      bestCtrl = k.slice(prefix.length);
+                    }
+                  }
+                  if (bestCtrl) {
+                    set({
+                      liveUsbBackend: gmState.backend,
+                      liveActiveKeys: gmState.activeKeys,
+                      liveAxisValues: gmState.axisValues || {},
+                      liveGamepads: gmState.gamepads,
+                      liveLastEvent: gmState.lastEvent,
+                      ...(seenChanged ? { seenLiveKeys: nextSeen } : {}),
+                    });
+                    get().completeLearnControl(bestCtrl);
+                    return;
+                  }
+                } else if (
+                  gmState.lastEvent &&
+                  gmState.lastEvent.ts > lt.armedAt &&
+                  gmState.lastEvent.js === lt.js &&
+                  !['x', 'y', 'z', 'rotx', 'roty', 'rotz', 'slider1', 'slider2'].includes(gmState.lastEvent.ctrl)
+                ) {
+                  set({
+                    liveUsbBackend: gmState.backend,
+                    liveActiveKeys: gmState.activeKeys,
+                    liveAxisValues: gmState.axisValues || {},
+                    liveGamepads: gmState.gamepads,
+                    liveLastEvent: gmState.lastEvent,
+                    ...(seenChanged ? { seenLiveKeys: nextSeen } : {}),
+                  });
+                  get().completeLearnControl(gmState.lastEvent.ctrl);
+                  return;
+                }
+              }
+
               const nextPatch: Partial<CockpitState> = {
                 liveUsbBackend: gmState.backend,
                 liveActiveKeys: gmState.activeKeys,
                 liveAxisValues: gmState.axisValues || {},
                 liveGamepads: gmState.gamepads,
                 liveLastEvent: gmState.lastEvent,
+                ...(seenChanged ? { seenLiveKeys: nextSeen } : {}),
               };
               if (
+                !lt &&
                 cur.liveUsbAutoSelect &&
                 gmState.lastEvent &&
                 gmState.lastEvent.ts !== lastAutoSelectedEventTs
@@ -1677,7 +1805,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           if (entry.timer) clearTimeout(entry.timer);
         }
         kbmKeyLatchMap.clear();
-        set({ liveUsbEnabled: false, liveActiveKeys: [], liveKbmActiveKeys: [], liveAxisValues: {} });
+        set({ liveUsbEnabled: false, liveActiveKeys: [], liveKbmActiveKeys: [], liveAxisValues: {}, learningTarget: null });
         get().showToast('Live Input Monitor paused', 'info');
       }
     },
@@ -1769,6 +1897,103 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           }
         }, remaining);
       }
+    },
+
+    armLearnControl: (js, defaultCtrl, label, isAxis = false) => {
+      const s = get();
+      const slot = s.rigSlots.find((sl) => sl.js === js);
+      if (!slot) return;
+      if (!s.liveUsbEnabled) {
+        get().setLiveUsbEnabled(true);
+      }
+      const baselineAxes = { ...get().liveAxisValues };
+      set({
+        learningTarget: {
+          js,
+          templateId: slot.templateId,
+          defaultCtrl,
+          label,
+          isAxis,
+          baselineAxes,
+          armedAt: Date.now(),
+        },
+      });
+      get().showToast(
+        isAxis
+          ? `🎯 Learn armed for "${label}" — move the physical axis on ${js} now…`
+          : `🎯 Learn armed for "${label}" — press the physical button on ${js} now…`,
+        'info'
+      );
+    },
+
+    cancelLearnControl: () => {
+      if (!get().learningTarget) return;
+      set({ learningTarget: null });
+      get().showToast('Learn cancelled', 'info');
+    },
+
+    completeLearnControl: (realCtrl) => {
+      const s = get();
+      const lt = s.learningTarget;
+      if (!lt) return;
+      const prevEffective = resolveLearnedCtrl(s.learnedControls, lt.templateId, lt.defaultCtrl);
+      const nextTemplateMap = { ...(s.learnedControls[lt.templateId] || {}), [lt.defaultCtrl]: realCtrl };
+      const nextLearned: LearnedControlMap = { ...s.learnedControls, [lt.templateId]: nextTemplateMap };
+      persistLearnedControls(nextLearned);
+
+      // Migrate existing bindings on this slot from prevEffective -> realCtrl so XML export uses the real number
+      let nextBindings = s.bindings;
+      if (prevEffective !== realCtrl) {
+        pushHistory(`Learned "${lt.label}" (${prevEffective} → ${realCtrl}) on ${lt.js}`, 'rig');
+        nextBindings = s.bindings.map((b) =>
+          b.js === lt.js && b.ctrl === prevEffective
+            ? { ...b, ctrl: realCtrl, rawCtrl: realCtrl, isDefault: false }
+            : b
+        );
+      }
+
+      set({
+        learnedControls: nextLearned,
+        bindings: nextBindings,
+        learningTarget: null,
+        selectedKey: `${lt.js}_${realCtrl}`,
+        seenLiveKeys: { ...s.seenLiveKeys, [`${lt.js}_${realCtrl}`]: true },
+      });
+      get().showToast(`🎯 Learned "${lt.label}" → ${lt.js}_${realCtrl}`, 'success');
+    },
+
+    resetLearnedControls: (templateId) => {
+      const s = get();
+      const nextLearned: LearnedControlMap = templateId
+        ? Object.fromEntries(Object.entries(s.learnedControls).filter(([k]) => k !== templateId))
+        : {};
+      const removedMap = templateId ? s.learnedControls[templateId] : null;
+      persistLearnedControls(nextLearned);
+
+      let nextBindings = s.bindings;
+      if (templateId && removedMap) {
+        const affectedSlots = s.rigSlots.filter((sl) => sl.templateId === templateId).map((sl) => sl.js);
+        const reverseMap = new Map<string, string>();
+        for (const [defCtrl, realCtrl] of Object.entries(removedMap)) {
+          reverseMap.set(realCtrl, defCtrl);
+        }
+        if (affectedSlots.length > 0 && reverseMap.size > 0) {
+          pushHistory(`Reset learned buttons for ${DEVICES[templateId]?.shortName || templateId}`, 'rig');
+          nextBindings = s.bindings.map((b) => {
+            if (!affectedSlots.includes(b.js)) return b;
+            const orig = reverseMap.get(b.ctrl);
+            return orig ? { ...b, ctrl: orig, rawCtrl: orig } : b;
+          });
+        }
+      }
+
+      set({ learnedControls: nextLearned, bindings: nextBindings, learningTarget: null });
+      get().showToast(
+        templateId
+          ? `↺ Reset learned buttons for ${DEVICES[templateId]?.shortName || templateId}`
+          : '↺ Reset all learned button overrides',
+        'info'
+      );
     },
   };
 });
