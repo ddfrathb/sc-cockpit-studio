@@ -1,0 +1,31 @@
+{
+  "name": "sc-cockpit-studio",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Star Citizen 5.0 Universal Cockpit & Keybind Studio (Virpil, VKB, Thrustmaster, Pedals, Keyboard & Mouse)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run --no-threads",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "start:local": "node launcher/sc-cockpit-bridge.mjs",
+    "start:local:build": "npm run build && node launcher/sc-cockpit-bridge.mjs"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "zustand": "^4.5.2"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.48",
+    "@types/react-dom": "^18.2.18",
+    "@vitejs/plugin-react": "^4.2.1",
+    "jsdom": "^22.1.0",
+    "typescript": "^5.3.3",
+    "vite": "^4.5.3",
+    "vitest": "^0.34.6"
+  }
+}

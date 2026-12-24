@@ -1,0 +1,453 @@
+import React, { useRef, useState } from 'react';
+import { useCockpitStore } from '../store/useCockpitStore';
+import { SccsLogoSvg } from './AboutModal';
+
+export const Navbar: React.FC = () => {
+  const {
+    managedProfiles,
+    activeProfileId,
+    selectProfile,
+    importXmlText,
+    undoStack,
+    redoStack,
+    undo,
+    redo,
+    layoutMode,
+    setLayoutMode,
+    setWizardOpen,
+    setSetupDrawerTab,
+    setExportModalOpen,
+    setShareModalOpen,
+    setDeviceOrderModalOpen,
+    setPrintModalOpen,
+    setAboutModalOpen,
+    reopenOnboarding,
+    localBridgeAvailable,
+    connectedFolderName,
+    connectedFolderPath,
+    discoveredInstalls,
+    availableChannels,
+    activeChannel,
+    switchChannel,
+    selectInstallRoot,
+    openGameFolder,
+    quickSaveToLive,
+  } = useCockpitStore();
+
+  const [profOpen, setProfOpen] = useState(false);
+  const [layoutOpen, setLayoutOpen] = useState(false);
+  const [localOpen, setLocalOpen] = useState(false);
+  const [quickSaving, setQuickSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const activeProf = managedProfiles.find((p) => p.id === activeProfileId);
+  const closeAllMenus = () => {
+    setProfOpen(false);
+    setLayoutOpen(false);
+    setLocalOpen(false);
+  };
+
+  return (
+    <header className="navbar">
+      <div className="brand">
+        <button
+          type="button"
+          className="brand-btn"
+          onClick={() => {
+            closeAllMenus();
+            setAboutModalOpen(true);
+          }}
+          title="About Star Citizen Cockpit Studio"
+        >
+          <SccsLogoSvg size={34} />
+          <div style={{ minWidth: 0, textAlign: 'left' }}>
+            <div className="brand-title">Star Citizen Cockpit Studio</div>
+            <div className="brand-sub">
+              {connectedFolderName
+                ? `📂 ${connectedFolderName} (${activeChannel})`
+                : 'Universal 5.0 Keybind & Hardware Manager'}
+            </div>
+          </div>
+        </button>
+
+        {/* Local Mode Connected / Web Mode Status Pill + Quick Folder Switcher */}
+        <div className="pop-wrap" style={{ marginLeft: 4 }}>
+          {localBridgeAvailable && connectedFolderName ? (
+            <button
+              className="mode-pill local"
+              onClick={() => {
+                setLocalOpen((o) => !o);
+                setProfOpen(false);
+                setLayoutOpen(false);
+              }}
+              title={`Local Companion Bridge active (${connectedFolderPath || connectedFolderName}). Click to switch channel or folder.`}
+            >
+              <span className="mode-dot" />
+              <span>⚡ Local Mode Connected</span>
+              <span style={{ opacity: 0.85, fontFamily: 'monospace' }}>({activeChannel})</span>
+              <span style={{ opacity: 0.7 }}>▾</span>
+            </button>
+          ) : connectedFolderName ? (
+            <button
+              className="mode-pill web"
+              onClick={() => {
+                setLocalOpen((o) => !o);
+                setProfOpen(false);
+                setLayoutOpen(false);
+              }}
+              title="Connected via Browser Folder Access. Click to switch channel."
+            >
+              <span>📂 {activeChannel} Connected</span>
+              <span style={{ opacity: 0.7 }}>▾</span>
+            </button>
+          ) : (
+            <button
+              className="mode-pill web"
+              onClick={() => {
+                closeAllMenus();
+                setSetupDrawerTab('xmls');
+              }}
+              title="Running in Web Mode. Click to connect your Star Citizen folder or drop an XML."
+            >
+              <span>🌐 Web Mode</span>
+            </button>
+          )}
+
+          {localOpen && connectedFolderName && (
+            <div className="popover" style={{ left: 0, right: 'auto', minWidth: 300 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#86efac', textTransform: 'uppercase', marginBottom: 4 }}>
+                {localBridgeAvailable ? '⚡ Local Companion Bridge' : '📂 Connected SC Folder'}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', wordBreak: 'break-all', marginBottom: 8 }}>
+                {connectedFolderPath || connectedFolderName}
+              </div>
+
+              {/* Channel Switcher */}
+              {availableChannels.length > 0 && (
+                <div style={{ marginBottom: 8 }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>GAME CHANNEL</div>
+                  <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                    {availableChannels.map((ch) => (
+                      <button
+                        key={ch}
+                        className={`chip ${activeChannel === ch ? 'active' : ''}`}
+                        onClick={() => {
+                          setLocalOpen(false);
+                          void switchChannel(ch);
+                        }}
+                      >
+                        {ch}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Discovered SC Install Switcher (Local Mode) */}
+              {discoveredInstalls.length > 1 && (
+                <div style={{ marginBottom: 8 }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>
+                    DETECTED INSTALLS ({discoveredInstalls.length})
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {discoveredInstalls.map((inst) => {
+                      const isCur = inst.rootPath === connectedFolderPath;
+                      return (
+                        <button
+                          key={inst.rootPath}
+                          className={`cluster-pill ${isCur ? 'active' : ''}`}
+                          onClick={() => {
+                            setLocalOpen(false);
+                            void selectInstallRoot(inst.rootPath);
+                          }}
+                        >
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {inst.label}
+                          </span>
+                          {isCur && <span>✓</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 6,
+                  paddingTop: 8,
+                  borderTop: '1px solid rgba(56,189,248,0.16)',
+                  flexWrap: 'wrap',
+                }}
+              >
+                {localBridgeAvailable && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => {
+                      setLocalOpen(false);
+                      void openGameFolder('mappings');
+                    }}
+                  >
+                    📂 Open Mappings
+                  </button>
+                )}
+                <button
+                  className="btn btn-sm btn-primary"
+                  onClick={() => {
+                    setLocalOpen(false);
+                    setSetupDrawerTab('xmls');
+                  }}
+                >
+                  Manage XMLs →
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="nav-right">
+        {/* Profile Switcher Popover */}
+        <div className="pop-wrap">
+          <button
+            className="btn"
+            onClick={() => {
+              setProfOpen((o) => !o);
+              setLayoutOpen(false);
+              setLocalOpen(false);
+            }}
+            title="Switch active Star Citizen XML profile or starter"
+          >
+            <span>{activeProf?.locked ? '🔒' : activeProf?.sourceType === 'shared' ? '🔗' : '📄'}</span>
+            <span style={{ maxWidth: 190, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {activeProf?.label || 'Select Profile'}
+            </span>
+            {activeProf?.dirty && <span style={{ color: '#fbbf24' }}>●</span>}
+            <span style={{ opacity: 0.6 }}>▾</span>
+          </button>
+
+          {profOpen && (
+            <div className="popover" style={{ minWidth: 330 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#7dd3fc', textTransform: 'uppercase' }}>
+                  Profiles &amp; Game XMLs
+                </span>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => {
+                    setProfOpen(false);
+                    fileRef.current?.click();
+                  }}
+                >
+                  ＋ Import XML
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 300, overflowY: 'auto' }}>
+                {managedProfiles.map((p) => {
+                  const isAct = p.id === activeProfileId;
+                  return (
+                    <button
+                      key={p.id}
+                      className={`cluster-pill ${isAct ? 'active' : ''}`}
+                      onClick={() => {
+                        selectProfile(p.id);
+                        setProfOpen(false);
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {p.locked ? '🔒 ' : p.sourceType === 'starter' ? '⭐ ' : p.sourceType === 'shared' ? '🔗 ' : '📄 '}
+                          {p.label}
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--muted)' }}>
+                          {p.relPath} {p.dirty ? '• Unsaved edits' : ''}
+                        </div>
+                      </div>
+                      {isAct && <span style={{ color: '#fbbf24', fontWeight: 800 }}>✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(56,189,248,0.16)', display: 'flex', justifyContent: 'space-between' }}>
+                <button
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => {
+                    setProfOpen(false);
+                    reopenOnboarding();
+                  }}
+                >
+                  🚀 Quick Start
+                </button>
+                <button
+                  className="btn btn-sm btn-primary"
+                  onClick={() => {
+                    setProfOpen(false);
+                    setSetupDrawerTab('xmls');
+                  }}
+                >
+                  Manage XMLs &amp; Folder →
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".xml"
+          style={{ display: 'none' }}
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const txt = await file.text();
+            importXmlText(file.name, txt, 'imported');
+            e.target.value = '';
+          }}
+        />
+
+        <div className="nav-divider" />
+
+        {/* Undo / Redo */}
+        <button
+          className="btn btn-ghost"
+          disabled={undoStack.length === 0}
+          onClick={undo}
+          title={undoStack.length ? `Undo: ${undoStack[undoStack.length - 1].desc}` : 'Nothing to undo'}
+        >
+          ↶
+        </button>
+        <button
+          className="btn btn-ghost"
+          disabled={redoStack.length === 0}
+          onClick={redo}
+          title={redoStack.length ? `Redo: ${redoStack[redoStack.length - 1].desc}` : 'Nothing to redo'}
+        >
+          ↷
+        </button>
+
+        {/* Layout Selector */}
+        <div className="pop-wrap">
+          <button
+            className="btn"
+            onClick={() => {
+              setLayoutOpen((o) => !o);
+              setProfOpen(false);
+              setLocalOpen(false);
+            }}
+          >
+            ◫ Layout ▾
+          </button>
+          {layoutOpen && (
+            <div className="popover" style={{ minWidth: 230 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: '#7dd3fc', marginBottom: 6 }}>DESK LAYOUT</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {(
+                  [
+                    ['physical', '🖥️ Full Physical Desk'],
+                    ['cols2', '▥ 2 Columns'],
+                    ['cols3', '▤ 3 Columns'],
+                  ] as const
+                ).map(([mode, lbl]) => (
+                  <button
+                    key={mode}
+                    className={`cluster-pill ${layoutMode === mode ? 'active' : ''}`}
+                    onClick={() => {
+                      setLayoutMode(mode);
+                      setLayoutOpen(false);
+                    }}
+                  >
+                    <span>{lbl}</span>
+                    {layoutMode === mode && <span>✓</span>}
+                  </button>
+                ))}
+              </div>
+              <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(56,189,248,0.16)' }}>
+                <button
+                  className="btn btn-primary"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                  onClick={() => {
+                    setLayoutOpen(false);
+                    setWizardOpen(true);
+                  }}
+                >
+                  ✨ Open Layout Wizard
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <button
+          className="btn"
+          onClick={() => {
+            closeAllMenus();
+            setDeviceOrderModalOpen(true);
+          }}
+          title="Swap js1 ↔ js2 USB joystick order & copy pp_resortdevices console command"
+        >
+          🔀 USB Order
+        </button>
+        <button
+          className="btn"
+          onClick={() => {
+            closeAllMenus();
+            setSetupDrawerTab('xmls');
+          }}
+        >
+          ⚙️ Setup
+        </button>
+        <button
+          className="btn"
+          onClick={() => {
+            closeAllMenus();
+            setShareModalOpen(true);
+          }}
+          title="Copy live #share link or Discord Markdown summary"
+        >
+          🔗 Share
+        </button>
+        <button
+          className="btn btn-ghost"
+          onClick={() => {
+            closeAllMenus();
+            setPrintModalOpen(true);
+          }}
+          title="Printable quick-reference sheets"
+        >
+          🖨️
+        </button>
+
+        {/* One-Click Save to LIVE when Local Mode is connected */}
+        {localBridgeAvailable && connectedFolderName && (
+          <button
+            className="btn btn-green"
+            disabled={quickSaving}
+            onClick={async () => {
+              setQuickSaving(true);
+              try {
+                await quickSaveToLive();
+              } finally {
+                setQuickSaving(false);
+              }
+            }}
+            title={`Write directly to ${activeChannel} Profiles/default/actionmaps.xml (creates automatic .bak backup)`}
+          >
+            {quickSaving ? 'Saving…' : `⚡ Save to ${activeChannel}`}
+          </button>
+        )}
+
+        <button
+          className="btn btn-primary"
+          onClick={() => {
+            closeAllMenus();
+            setExportModalOpen(true);
+          }}
+        >
+          💾 Export XML
+        </button>
+      </div>
+    </header>
+  );
+};

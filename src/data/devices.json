@@ -1,0 +1,4522 @@
+{
+  "vkb_evo_sce_l": {
+    "id": "vkb_evo_sce_l",
+    "name": "VKB Gladiator NXT EVO SCE (Left)",
+    "shortName": "VKB EVO L",
+    "brand": "VKB",
+    "side": "left",
+    "kind": "stick",
+    "imageKey": "vkb_evo_left",
+    "product": " VKBsim Gladiator EVO  L    {0201231D-0000-0000-0000-504944564944}",
+    "productRegex": "VKB.*Gladiator(?!.*(?:OT|Omni)).*(L\\b|Left)",
+    "pins": [
+      {
+        "id": "a4",
+        "label": "A4 Top Hat",
+        "x": 68,
+        "y": 10
+      },
+      {
+        "id": "a1",
+        "label": "A1 Mini-Stick / POV",
+        "x": 79,
+        "y": 11
+      },
+      {
+        "id": "a3",
+        "label": "A3 Mid Hat",
+        "x": 71,
+        "y": 18
+      },
+      {
+        "id": "a2",
+        "label": "A2 Red Button",
+        "x": 79,
+        "y": 21
+      },
+      {
+        "id": "c1",
+        "label": "C1 Thumb Hat",
+        "x": 67,
+        "y": 35
+      },
+      {
+        "id": "trig",
+        "label": "Main Trigger",
+        "x": 85,
+        "y": 28
+      },
+      {
+        "id": "rapid",
+        "label": "Rapid-Fire Trigger",
+        "x": 92,
+        "y": 26
+      },
+      {
+        "id": "base_f",
+        "label": "F1 / F2 / F3 Base",
+        "x": 36,
+        "y": 71
+      },
+      {
+        "id": "base_w",
+        "label": "En1 / T1 / Sw1 Base",
+        "x": 26,
+        "y": 82
+      }
+    ],
+    "axes": [
+      {
+        "ctrl": "x",
+        "label": "X Axis (L/R)",
+        "role": "left_axis_x"
+      },
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Fwd/Back)",
+        "role": "left_axis_y"
+      },
+      {
+        "ctrl": "rotz",
+        "label": "Z Twist (rotz)",
+        "role": "left_axis_twist"
+      },
+      {
+        "ctrl": "z",
+        "label": "Base Throttle (T1)",
+        "role": "left_throttle_axis"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "a4",
+        "title": "A4 Hat (Top Outer 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button11",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_top_hat_up"
+          },
+          {
+            "ctrl": "button14",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_top_hat_left"
+          },
+          {
+            "ctrl": "button15",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_top_hat_press"
+          },
+          {
+            "ctrl": "button12",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_top_hat_right"
+          },
+          {
+            "ctrl": "button13",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_top_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "rapid",
+        "title": "Rapid-Fire Trigger (Upper)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button21",
+            "label": "Push Fwd",
+            "role": "left_side_fwd"
+          },
+          {
+            "ctrl": "button22",
+            "label": "Pull Back",
+            "role": "left_side_back"
+          }
+        ]
+      },
+      {
+        "id": "trig",
+        "title": "Main 2-Stage Trigger",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Stage 1",
+            "role": "left_trigger_1"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Stage 2 (Deep)",
+            "role": "left_trigger_2"
+          }
+        ]
+      },
+      {
+        "id": "base_w",
+        "title": "Base Encoders (En1 & Sw1)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button23",
+            "label": "En1 Up",
+            "role": "left_scroll_up"
+          },
+          {
+            "ctrl": "button24",
+            "label": "En1 Down",
+            "role": "left_scroll_down"
+          },
+          {
+            "ctrl": "button25",
+            "label": "Sw1 Up",
+            "role": "left_base_sw_up"
+          },
+          {
+            "ctrl": "button26",
+            "label": "Sw1 Down",
+            "role": "left_base_sw_down"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "a2",
+        "title": "Face, Index & Pinky Buttons",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button3",
+            "label": "A2 Red",
+            "role": "left_red_btn"
+          },
+          {
+            "ctrl": "button4",
+            "label": "B1 Index",
+            "role": "left_black_btn"
+          },
+          {
+            "ctrl": "button5",
+            "label": "D1 Pinky",
+            "role": "left_pinky_btn"
+          }
+        ]
+      },
+      {
+        "id": "a1",
+        "title": "A1 Mini-Stick / POV Hat",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "hat1_up",
+            "label": "POV Up",
+            "pos": "up",
+            "role": "left_pov_up"
+          },
+          {
+            "ctrl": "hat1_left",
+            "label": "POV Left",
+            "pos": "left",
+            "role": "left_pov_left"
+          },
+          {
+            "ctrl": "roty",
+            "label": "Analog Y",
+            "pos": "press",
+            "role": "left_mini_y"
+          },
+          {
+            "ctrl": "hat1_right",
+            "label": "POV Right",
+            "pos": "right",
+            "role": "left_pov_right"
+          },
+          {
+            "ctrl": "hat1_down",
+            "label": "POV Down",
+            "pos": "down",
+            "role": "left_pov_down"
+          }
+        ]
+      },
+      {
+        "id": "a3",
+        "title": "A3 Hat (Mid 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button6",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_mid_hat_up"
+          },
+          {
+            "ctrl": "button9",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_mid_hat_left"
+          },
+          {
+            "ctrl": "button10",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_mid_hat_press"
+          },
+          {
+            "ctrl": "button7",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_mid_hat_right"
+          },
+          {
+            "ctrl": "button8",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_mid_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "c1",
+        "title": "C1 Thumb Hat (Lower 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button16",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_thumb_hat_up"
+          },
+          {
+            "ctrl": "button19",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_thumb_hat_left"
+          },
+          {
+            "ctrl": "button20",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_thumb_hat_press"
+          },
+          {
+            "ctrl": "button17",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_thumb_hat_right"
+          },
+          {
+            "ctrl": "button18",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_thumb_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "base_f",
+        "title": "Base Pushbuttons (F2 / F1 / F3)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button28",
+            "label": "F2 (Left)",
+            "role": "left_base_f2"
+          },
+          {
+            "ctrl": "button27",
+            "label": "F1 (Mid)",
+            "role": "left_base_f1"
+          },
+          {
+            "ctrl": "button29",
+            "label": "F3 (Right)",
+            "role": "left_base_f3"
+          }
+        ]
+      }
+    ]
+  },
+  "vkb_evo_sce_r": {
+    "id": "vkb_evo_sce_r",
+    "name": "VKB Gladiator NXT EVO SCE (Right)",
+    "shortName": "VKB EVO R",
+    "brand": "VKB",
+    "side": "right",
+    "kind": "stick",
+    "imageKey": "vkb_evo_right",
+    "product": " VKBsim Gladiator EVO  R    {0200231D-0000-0000-0000-504944564944}",
+    "productRegex": "VKB.*Gladiator.*(R\\b|Right)",
+    "pins": [
+      {
+        "id": "a4",
+        "label": "A4 Top Hat",
+        "x": 68,
+        "y": 10
+      },
+      {
+        "id": "a1",
+        "label": "A1 Mini-Stick / POV",
+        "x": 79,
+        "y": 11
+      },
+      {
+        "id": "a3",
+        "label": "A3 Mid Hat",
+        "x": 71,
+        "y": 18
+      },
+      {
+        "id": "a2",
+        "label": "A2 Red Button",
+        "x": 79,
+        "y": 21
+      },
+      {
+        "id": "c1",
+        "label": "C1 Thumb Hat",
+        "x": 67,
+        "y": 35
+      },
+      {
+        "id": "trig",
+        "label": "Main Trigger",
+        "x": 85,
+        "y": 28
+      },
+      {
+        "id": "rapid",
+        "label": "Rapid-Fire Trigger",
+        "x": 92,
+        "y": 26
+      },
+      {
+        "id": "base_f",
+        "label": "F1 / F2 / F3 Base",
+        "x": 36,
+        "y": 71
+      },
+      {
+        "id": "base_w",
+        "label": "En1 / T1 / Sw1 Base",
+        "x": 26,
+        "y": 82
+      }
+    ],
+    "axes": [
+      {
+        "ctrl": "x",
+        "label": "X Axis (L/R)",
+        "role": "right_axis_x"
+      },
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Fwd/Back)",
+        "role": "right_axis_y"
+      },
+      {
+        "ctrl": "rotz",
+        "label": "Z Twist (rotz)",
+        "role": "right_axis_twist"
+      },
+      {
+        "ctrl": "z",
+        "label": "Base Throttle (T1)",
+        "role": "right_throttle_axis"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "a4",
+        "title": "A4 Hat (Top Outer 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button11",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_top_hat_up"
+          },
+          {
+            "ctrl": "button14",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_top_hat_left"
+          },
+          {
+            "ctrl": "button15",
+            "label": "Press",
+            "pos": "press",
+            "role": "right_top_hat_press"
+          },
+          {
+            "ctrl": "button12",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_top_hat_right"
+          },
+          {
+            "ctrl": "button13",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_top_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "rapid",
+        "title": "Rapid-Fire Trigger (Upper)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button21",
+            "label": "Push Fwd",
+            "role": "right_side_fwd"
+          },
+          {
+            "ctrl": "button22",
+            "label": "Pull Back",
+            "role": "right_side_back"
+          }
+        ]
+      },
+      {
+        "id": "trig",
+        "title": "Main 2-Stage Trigger",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Stage 1",
+            "role": "right_trigger_1"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Stage 2 (Deep)",
+            "role": "right_trigger_2"
+          }
+        ]
+      },
+      {
+        "id": "base_w",
+        "title": "Base Encoders (En1 & Sw1)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button23",
+            "label": "En1 Up",
+            "role": "right_scroll_up"
+          },
+          {
+            "ctrl": "button24",
+            "label": "En1 Down",
+            "role": "right_scroll_down"
+          },
+          {
+            "ctrl": "button25",
+            "label": "Sw1 Up",
+            "role": "right_base_sw_up"
+          },
+          {
+            "ctrl": "button26",
+            "label": "Sw1 Down",
+            "role": "right_base_sw_down"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "a2",
+        "title": "Face, Index & Pinky Buttons",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button3",
+            "label": "A2 Red",
+            "role": "right_red_btn"
+          },
+          {
+            "ctrl": "button4",
+            "label": "B1 Index",
+            "role": "right_black_btn"
+          },
+          {
+            "ctrl": "button5",
+            "label": "D1 Pinky",
+            "role": "right_pinky_btn"
+          }
+        ]
+      },
+      {
+        "id": "a1",
+        "title": "A1 Mini-Stick / POV Hat",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "hat1_up",
+            "label": "POV Up",
+            "pos": "up",
+            "role": "right_pov_up"
+          },
+          {
+            "ctrl": "hat1_left",
+            "label": "POV Left",
+            "pos": "left",
+            "role": "right_pov_left"
+          },
+          {
+            "ctrl": "roty",
+            "label": "Analog Y",
+            "pos": "press",
+            "role": "right_mini_y"
+          },
+          {
+            "ctrl": "hat1_right",
+            "label": "POV Right",
+            "pos": "right",
+            "role": "right_pov_right"
+          },
+          {
+            "ctrl": "hat1_down",
+            "label": "POV Down",
+            "pos": "down",
+            "role": "right_pov_down"
+          }
+        ]
+      },
+      {
+        "id": "a3",
+        "title": "A3 Hat (Mid 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button6",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_mid_hat_up"
+          },
+          {
+            "ctrl": "button9",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_mid_hat_left"
+          },
+          {
+            "ctrl": "button10",
+            "label": "Press",
+            "pos": "press",
+            "role": "right_mid_hat_press"
+          },
+          {
+            "ctrl": "button7",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_mid_hat_right"
+          },
+          {
+            "ctrl": "button8",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_mid_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "c1",
+        "title": "C1 Thumb Hat (Lower 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button16",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_thumb_hat_up"
+          },
+          {
+            "ctrl": "button19",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_thumb_hat_left"
+          },
+          {
+            "ctrl": "button20",
+            "label": "Press",
+            "pos": "press",
+            "role": "right_thumb_hat_press"
+          },
+          {
+            "ctrl": "button17",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_thumb_hat_right"
+          },
+          {
+            "ctrl": "button18",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_thumb_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "base_f",
+        "title": "Base Pushbuttons (F2 / F1 / F3)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button28",
+            "label": "F2 (Left)",
+            "role": "right_base_f2"
+          },
+          {
+            "ctrl": "button27",
+            "label": "F1 (Mid)",
+            "role": "right_base_f1"
+          },
+          {
+            "ctrl": "button29",
+            "label": "F3 (Right)",
+            "role": "right_base_f3"
+          }
+        ]
+      }
+    ]
+  },
+  "vpc_alpha_l": {
+    "id": "vpc_alpha_l",
+    "name": "Virpil Constellation Alpha (WarBRD) — Left",
+    "shortName": "Left Alpha",
+    "brand": "Virpil",
+    "side": "left",
+    "kind": "stick",
+    "imageKey": "alpha_left",
+    "product": "LEFT VPC Stick WarBRD  {80D33344-0000-0000-0000-504944564944}",
+    "productRegex": "LEFT VPC Stick",
+    "pins": [
+      {
+        "id": "pyr",
+        "label": "Pyramid Hat",
+        "x": 40,
+        "y": 13
+      },
+      {
+        "id": "red",
+        "groupId": "top",
+        "ctrl": "button7",
+        "label": "Red Button",
+        "x": 56.6,
+        "y": 11.3
+      },
+      {
+        "id": "black",
+        "groupId": "top",
+        "ctrl": "button13",
+        "label": "Black Button",
+        "x": 46.7,
+        "y": 23.3
+      },
+      {
+        "id": "mini",
+        "label": "Mini-Stick",
+        "x": 78,
+        "y": 14
+      },
+      {
+        "id": "cas",
+        "label": "Castle Hat",
+        "x": 61,
+        "y": 20
+      },
+      {
+        "id": "side",
+        "label": "Side Switch",
+        "x": 10,
+        "y": 24
+      },
+      {
+        "id": "scr",
+        "label": "Scroll Wheel",
+        "x": 60,
+        "y": 30
+      },
+      {
+        "id": "thm",
+        "label": "Thumb Hat",
+        "x": 89,
+        "y": 36
+      },
+      {
+        "id": "trig",
+        "label": "Triggers",
+        "x": 36,
+        "y": 39
+      },
+      {
+        "id": "brk",
+        "label": "Brake Lever",
+        "x": 43,
+        "y": 55
+      },
+      {
+        "id": "pinky",
+        "groupId": "top",
+        "ctrl": "button31",
+        "label": "Pinky Button",
+        "x": 81.1,
+        "y": 62.1
+      }
+    ],
+    "axes": [
+      {
+        "ctrl": "x",
+        "label": "X Axis (L/R)",
+        "role": "left_axis_x"
+      },
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Fwd/Back)",
+        "role": "left_axis_y"
+      },
+      {
+        "ctrl": "z",
+        "label": "Z Twist",
+        "role": "left_axis_twist"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "pyr",
+        "title": "Pyramid Hat (Top Outer)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button9",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_top_hat_up"
+          },
+          {
+            "ctrl": "button10",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_top_hat_left"
+          },
+          {
+            "ctrl": "button8",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_top_hat_press"
+          },
+          {
+            "ctrl": "button12",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_top_hat_right"
+          },
+          {
+            "ctrl": "button11",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_top_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "side",
+        "title": "Side Switch (3-Way Index)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button28",
+            "label": "Fwd",
+            "role": "left_side_fwd"
+          },
+          {
+            "ctrl": "button29",
+            "label": "Back",
+            "role": "left_side_back"
+          },
+          {
+            "ctrl": "button30",
+            "label": "Press",
+            "role": "left_side_press"
+          }
+        ]
+      },
+      {
+        "id": "trig",
+        "title": "Flip & Main Triggers",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Flip UP",
+            "role": "left_flip_up"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Flip DOWN",
+            "role": "left_flip_down"
+          },
+          {
+            "ctrl": "button3",
+            "label": "Stage 1",
+            "role": "left_trigger_1"
+          },
+          {
+            "ctrl": "button4",
+            "label": "Stage 2",
+            "role": "left_trigger_2"
+          }
+        ]
+      },
+      {
+        "id": "brk",
+        "title": "Brake Lever",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "slider1",
+            "label": "Brake Axis",
+            "role": "left_throttle_axis"
+          },
+          {
+            "ctrl": "button32",
+            "label": "Brake Btn",
+            "role": "left_brake_btn"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "top",
+        "title": "Face & Pinky Buttons",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button13",
+            "label": "Black",
+            "pinId": "black",
+            "role": "left_black_btn"
+          },
+          {
+            "ctrl": "button7",
+            "label": "Red",
+            "pinId": "red",
+            "role": "left_red_btn"
+          },
+          {
+            "ctrl": "button31",
+            "label": "Pinky",
+            "pinId": "pinky",
+            "role": "left_pinky_btn"
+          }
+        ]
+      },
+      {
+        "id": "mini",
+        "title": "Analog Mini-Stick",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "rotx",
+            "label": "Mini X",
+            "role": "left_mini_x"
+          },
+          {
+            "ctrl": "roty",
+            "label": "Mini Y",
+            "role": "left_mini_y"
+          },
+          {
+            "ctrl": "button6",
+            "label": "Press",
+            "role": "left_mini_press"
+          }
+        ]
+      },
+      {
+        "id": "cas",
+        "title": "Castle Hat (Mid 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button15",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_mid_hat_up"
+          },
+          {
+            "ctrl": "button18",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_mid_hat_left"
+          },
+          {
+            "ctrl": "button14",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_mid_hat_press"
+          },
+          {
+            "ctrl": "button16",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_mid_hat_right"
+          },
+          {
+            "ctrl": "button17",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_mid_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "scr",
+        "title": "Thumb Scroll Wheel",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button21",
+            "label": "Scroll Up",
+            "role": "left_scroll_up"
+          },
+          {
+            "ctrl": "button22",
+            "label": "Scroll Down",
+            "role": "left_scroll_down"
+          },
+          {
+            "ctrl": "button19",
+            "label": "Click 1",
+            "role": "left_scroll_press"
+          },
+          {
+            "ctrl": "button20",
+            "label": "Deep 2",
+            "role": "left_scroll_deep"
+          }
+        ]
+      },
+      {
+        "id": "thm",
+        "title": "Thumb Hat (Lower 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button24",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_thumb_hat_up"
+          },
+          {
+            "ctrl": "button25",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_thumb_hat_left"
+          },
+          {
+            "ctrl": "button23",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_thumb_hat_press"
+          },
+          {
+            "ctrl": "button27",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_thumb_hat_right"
+          },
+          {
+            "ctrl": "button26",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_thumb_hat_down"
+          }
+        ]
+      }
+    ]
+  },
+  "vpc_alpha_r": {
+    "id": "vpc_alpha_r",
+    "name": "Virpil Constellation Alpha (WarBRD) — Right",
+    "shortName": "Right Alpha",
+    "brand": "Virpil",
+    "side": "right",
+    "kind": "stick",
+    "imageKey": "alpha_right",
+    "product": "RIGHT VPC Stick WarBRD  {40D43344-0000-0000-0000-504944564944}",
+    "productRegex": "RIGHT VPC Stick",
+    "pins": [
+      {
+        "id": "pyr",
+        "label": "Pyramid Hat",
+        "x": 40,
+        "y": 13
+      },
+      {
+        "id": "red",
+        "groupId": "top",
+        "ctrl": "button7",
+        "label": "Red Button",
+        "x": 56.6,
+        "y": 11.3
+      },
+      {
+        "id": "black",
+        "groupId": "top",
+        "ctrl": "button13",
+        "label": "Black Button",
+        "x": 46.7,
+        "y": 23.3
+      },
+      {
+        "id": "mini",
+        "label": "Mini-Stick",
+        "x": 78,
+        "y": 14
+      },
+      {
+        "id": "cas",
+        "label": "Castle Hat",
+        "x": 61,
+        "y": 20
+      },
+      {
+        "id": "side",
+        "label": "Side Switch",
+        "x": 10,
+        "y": 24
+      },
+      {
+        "id": "scr",
+        "label": "Scroll Wheel",
+        "x": 60,
+        "y": 30
+      },
+      {
+        "id": "thm",
+        "label": "Thumb Hat",
+        "x": 89,
+        "y": 36
+      },
+      {
+        "id": "trig",
+        "label": "Triggers",
+        "x": 36,
+        "y": 39
+      },
+      {
+        "id": "brk",
+        "label": "Brake Lever",
+        "x": 43,
+        "y": 55
+      },
+      {
+        "id": "pinky",
+        "groupId": "top",
+        "ctrl": "button31",
+        "label": "Pinky Button",
+        "x": 81.1,
+        "y": 62.1
+      }
+    ],
+    "axes": [
+      {
+        "ctrl": "x",
+        "label": "X Axis (L/R)",
+        "role": "right_axis_x"
+      },
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Fwd/Back)",
+        "role": "right_axis_y"
+      },
+      {
+        "ctrl": "z",
+        "label": "Z Twist",
+        "role": "right_axis_twist"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "pyr",
+        "title": "Pyramid Hat (Top Outer)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button9",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_top_hat_up"
+          },
+          {
+            "ctrl": "button10",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_top_hat_left"
+          },
+          {
+            "ctrl": "button8",
+            "label": "Press",
+            "pos": "press",
+            "role": "right_top_hat_press"
+          },
+          {
+            "ctrl": "button12",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_top_hat_right"
+          },
+          {
+            "ctrl": "button11",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_top_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "side",
+        "title": "Side Switch (3-Way Index)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button28",
+            "label": "Fwd",
+            "role": "right_side_fwd"
+          },
+          {
+            "ctrl": "button29",
+            "label": "Back",
+            "role": "right_side_back"
+          },
+          {
+            "ctrl": "button30",
+            "label": "Press",
+            "role": "right_side_press"
+          }
+        ]
+      },
+      {
+        "id": "trig",
+        "title": "Flip & Main Triggers",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Flip UP",
+            "role": "right_flip_up"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Flip DOWN",
+            "role": "right_flip_down"
+          },
+          {
+            "ctrl": "button3",
+            "label": "Stage 1",
+            "role": "right_trigger_1"
+          },
+          {
+            "ctrl": "button4",
+            "label": "Stage 2",
+            "role": "right_trigger_2"
+          }
+        ]
+      },
+      {
+        "id": "brk",
+        "title": "Brake Lever",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "slider1",
+            "label": "Brake Axis",
+            "role": "right_throttle_axis"
+          },
+          {
+            "ctrl": "button32",
+            "label": "Brake Btn",
+            "role": "right_brake_btn"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "top",
+        "title": "Face & Pinky Buttons",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button13",
+            "label": "Black",
+            "pinId": "black",
+            "role": "right_black_btn"
+          },
+          {
+            "ctrl": "button7",
+            "label": "Red",
+            "pinId": "red",
+            "role": "right_red_btn"
+          },
+          {
+            "ctrl": "button31",
+            "label": "Pinky",
+            "pinId": "pinky",
+            "role": "right_pinky_btn"
+          }
+        ]
+      },
+      {
+        "id": "mini",
+        "title": "Analog Mini-Stick",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "rotx",
+            "label": "Mini X",
+            "role": "right_mini_x"
+          },
+          {
+            "ctrl": "roty",
+            "label": "Mini Y",
+            "role": "right_mini_y"
+          },
+          {
+            "ctrl": "button6",
+            "label": "Press",
+            "role": "right_mini_press"
+          }
+        ]
+      },
+      {
+        "id": "cas",
+        "title": "Castle Hat (Mid 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button15",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_mid_hat_up"
+          },
+          {
+            "ctrl": "button18",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_mid_hat_left"
+          },
+          {
+            "ctrl": "button14",
+            "label": "Press",
+            "pos": "press",
+            "role": "right_mid_hat_press"
+          },
+          {
+            "ctrl": "button16",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_mid_hat_right"
+          },
+          {
+            "ctrl": "button17",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_mid_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "scr",
+        "title": "Thumb Scroll Wheel",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button21",
+            "label": "Scroll Up",
+            "role": "right_scroll_up"
+          },
+          {
+            "ctrl": "button22",
+            "label": "Scroll Down",
+            "role": "right_scroll_down"
+          },
+          {
+            "ctrl": "button19",
+            "label": "Click 1",
+            "role": "right_scroll_press"
+          },
+          {
+            "ctrl": "button20",
+            "label": "Deep 2",
+            "role": "right_scroll_deep"
+          }
+        ]
+      },
+      {
+        "id": "thm",
+        "title": "Thumb Hat (Lower 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button24",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_thumb_hat_up"
+          },
+          {
+            "ctrl": "button25",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_thumb_hat_left"
+          },
+          {
+            "ctrl": "button23",
+            "label": "Press",
+            "pos": "press",
+            "role": "right_thumb_hat_press"
+          },
+          {
+            "ctrl": "button27",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_thumb_hat_right"
+          },
+          {
+            "ctrl": "button26",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_thumb_hat_down"
+          }
+        ]
+      }
+    ]
+  },
+  "vpc_alpha_prime_l": {
+    "id": "vpc_alpha_prime_l",
+    "name": "Virpil Constellation Alpha Prime (WarBRD-D) — Left",
+    "shortName": "Left Alpha Prime",
+    "brand": "Virpil",
+    "side": "left",
+    "kind": "stick",
+    "imageKey": "alpha_left",
+    "product": "L-VPC Stick WarBRD-D  {83F43344-0000-0000-0000-504944564944}",
+    "productRegex": "L-VPC.*WarBRD-D",
+    "pins": [
+      {
+        "id": "pyr",
+        "label": "Pyramid Hat",
+        "x": 40,
+        "y": 13
+      },
+      {
+        "id": "red",
+        "groupId": "top",
+        "ctrl": "button12",
+        "label": "Red Button",
+        "x": 56.6,
+        "y": 11.3
+      },
+      {
+        "id": "black",
+        "groupId": "top",
+        "ctrl": "button6",
+        "label": "Black Button",
+        "x": 46.7,
+        "y": 23.3
+      },
+      {
+        "id": "mini",
+        "label": "Mini-Stick",
+        "x": 78,
+        "y": 14
+      },
+      {
+        "id": "cas",
+        "label": "Castle Hat",
+        "x": 61,
+        "y": 20
+      },
+      {
+        "id": "side",
+        "label": "Side Switch",
+        "x": 10,
+        "y": 24
+      },
+      {
+        "id": "scr",
+        "label": "Scroll Wheel",
+        "x": 60,
+        "y": 30
+      },
+      {
+        "id": "thm",
+        "label": "Thumb Hat",
+        "x": 89,
+        "y": 36
+      },
+      {
+        "id": "trig",
+        "label": "Triggers",
+        "x": 36,
+        "y": 39
+      },
+      {
+        "id": "brk",
+        "label": "Brake Lever",
+        "x": 43,
+        "y": 55
+      },
+      {
+        "id": "pinky",
+        "groupId": "top",
+        "ctrl": "button30",
+        "label": "Pinky Button",
+        "x": 81.1,
+        "y": 62.1
+      }
+    ],
+    "axes": [
+      {
+        "ctrl": "x",
+        "label": "X Axis (L/R)",
+        "role": "left_axis_x"
+      },
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Fwd/Back)",
+        "role": "left_axis_y"
+      },
+      {
+        "ctrl": "z",
+        "label": "Z Twist",
+        "role": "left_axis_twist"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "pyr",
+        "title": "Pyramid Hat (Top Outer)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button8",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_top_hat_up"
+          },
+          {
+            "ctrl": "button11",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_top_hat_left"
+          },
+          {
+            "ctrl": "button7",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_top_hat_press"
+          },
+          {
+            "ctrl": "button9",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_top_hat_right"
+          },
+          {
+            "ctrl": "button10",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_top_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "side",
+        "title": "Side Switch (3-Way Index)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button19",
+            "label": "Fwd",
+            "role": "left_side_fwd"
+          },
+          {
+            "ctrl": "button20",
+            "label": "Back",
+            "role": "left_side_back"
+          },
+          {
+            "ctrl": "button18",
+            "label": "Press",
+            "role": "left_side_press"
+          }
+        ]
+      },
+      {
+        "id": "trig",
+        "title": "Flip & Main Triggers",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Flip UP",
+            "role": "left_flip_up"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Flip DOWN",
+            "role": "left_flip_down"
+          },
+          {
+            "ctrl": "button3",
+            "label": "Stage 1",
+            "role": "left_trigger_1"
+          },
+          {
+            "ctrl": "button4",
+            "label": "Stage 2",
+            "role": "left_trigger_2"
+          }
+        ]
+      },
+      {
+        "id": "brk",
+        "title": "Brake Lever",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "slider1",
+            "label": "Brake Axis",
+            "role": "left_throttle_axis"
+          },
+          {
+            "ctrl": "button31",
+            "label": "Brake Btn",
+            "role": "left_brake_btn"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "top",
+        "title": "Face & Pinky Buttons",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button6",
+            "label": "Black",
+            "pinId": "black",
+            "role": "left_black_btn"
+          },
+          {
+            "ctrl": "button12",
+            "label": "Red",
+            "pinId": "red",
+            "role": "left_red_btn"
+          },
+          {
+            "ctrl": "button30",
+            "label": "Pinky",
+            "pinId": "pinky",
+            "role": "left_pinky_btn"
+          }
+        ]
+      },
+      {
+        "id": "mini",
+        "title": "Analog Mini-Stick",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "rotx",
+            "label": "Mini X",
+            "role": "left_mini_x"
+          },
+          {
+            "ctrl": "roty",
+            "label": "Mini Y",
+            "role": "left_mini_y"
+          },
+          {
+            "ctrl": "button5",
+            "label": "Press",
+            "role": "left_mini_press"
+          }
+        ]
+      },
+      {
+        "id": "cas",
+        "title": "Castle Hat (Mid 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button14",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_mid_hat_up"
+          },
+          {
+            "ctrl": "button17",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_mid_hat_left"
+          },
+          {
+            "ctrl": "button13",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_mid_hat_press"
+          },
+          {
+            "ctrl": "button15",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_mid_hat_right"
+          },
+          {
+            "ctrl": "button16",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_mid_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "scr",
+        "title": "Thumb Scroll Wheel",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button24",
+            "label": "Scroll Up",
+            "role": "left_scroll_up"
+          },
+          {
+            "ctrl": "button23",
+            "label": "Scroll Down",
+            "role": "left_scroll_down"
+          },
+          {
+            "ctrl": "button22",
+            "label": "Click 1",
+            "role": "left_scroll_press"
+          },
+          {
+            "ctrl": "button21",
+            "label": "Deep 2",
+            "role": "left_scroll_deep"
+          }
+        ]
+      },
+      {
+        "id": "thm",
+        "title": "Thumb Hat (Lower 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button26",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_thumb_hat_up"
+          },
+          {
+            "ctrl": "button29",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_thumb_hat_left"
+          },
+          {
+            "ctrl": "button25",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_thumb_hat_press"
+          },
+          {
+            "ctrl": "button27",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_thumb_hat_right"
+          },
+          {
+            "ctrl": "button28",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_thumb_hat_down"
+          }
+        ]
+      }
+    ]
+  },
+  "vpc_alpha_prime_r": {
+    "id": "vpc_alpha_prime_r",
+    "name": "Virpil Constellation Alpha Prime (WarBRD-D) — Right",
+    "shortName": "Right Alpha Prime",
+    "brand": "Virpil",
+    "side": "right",
+    "kind": "stick",
+    "imageKey": "alpha_right",
+    "product": "R-VPC Stick WarBRD-D  {43F53344-0000-0000-0000-504944564944}",
+    "productRegex": "R-VPC.*WarBRD-D",
+    "pins": [
+      {
+        "id": "pyr",
+        "label": "Pyramid Hat",
+        "x": 40,
+        "y": 13
+      },
+      {
+        "id": "red",
+        "groupId": "top",
+        "ctrl": "button6",
+        "label": "Red Button",
+        "x": 56.6,
+        "y": 11.3
+      },
+      {
+        "id": "black",
+        "groupId": "top",
+        "ctrl": "button12",
+        "label": "Black Button",
+        "x": 46.7,
+        "y": 23.3
+      },
+      {
+        "id": "mini",
+        "label": "Mini-Stick",
+        "x": 78,
+        "y": 14
+      },
+      {
+        "id": "cas",
+        "label": "Castle Hat",
+        "x": 61,
+        "y": 20
+      },
+      {
+        "id": "side",
+        "label": "Side Switch",
+        "x": 10,
+        "y": 24
+      },
+      {
+        "id": "scr",
+        "label": "Scroll Wheel",
+        "x": 60,
+        "y": 30
+      },
+      {
+        "id": "thm",
+        "label": "Thumb Hat",
+        "x": 89,
+        "y": 36
+      },
+      {
+        "id": "trig",
+        "label": "Triggers",
+        "x": 36,
+        "y": 39
+      },
+      {
+        "id": "brk",
+        "label": "Brake Lever",
+        "x": 43,
+        "y": 55
+      },
+      {
+        "id": "pinky",
+        "groupId": "top",
+        "ctrl": "button30",
+        "label": "Pinky Button",
+        "x": 81.1,
+        "y": 62.1
+      }
+    ],
+    "axes": [
+      {
+        "ctrl": "x",
+        "label": "X Axis (L/R)",
+        "role": "right_axis_x"
+      },
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Fwd/Back)",
+        "role": "right_axis_y"
+      },
+      {
+        "ctrl": "z",
+        "label": "Z Twist",
+        "role": "right_axis_twist"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "pyr",
+        "title": "Pyramid Hat (Top Outer)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button8",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_top_hat_up"
+          },
+          {
+            "ctrl": "button11",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_top_hat_left"
+          },
+          {
+            "ctrl": "button7",
+            "label": "Press",
+            "pos": "press",
+            "role": "right_top_hat_press"
+          },
+          {
+            "ctrl": "button9",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_top_hat_right"
+          },
+          {
+            "ctrl": "button10",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_top_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "side",
+        "title": "Side Switch (3-Way Index)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button19",
+            "label": "Fwd",
+            "role": "right_side_fwd"
+          },
+          {
+            "ctrl": "button20",
+            "label": "Back",
+            "role": "right_side_back"
+          },
+          {
+            "ctrl": "button18",
+            "label": "Press",
+            "role": "right_side_press"
+          }
+        ]
+      },
+      {
+        "id": "trig",
+        "title": "Flip & Main Triggers",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Flip UP",
+            "role": "right_flip_up"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Flip DOWN",
+            "role": "right_flip_down"
+          },
+          {
+            "ctrl": "button3",
+            "label": "Stage 1",
+            "role": "right_trigger_1"
+          },
+          {
+            "ctrl": "button4",
+            "label": "Stage 2",
+            "role": "right_trigger_2"
+          }
+        ]
+      },
+      {
+        "id": "brk",
+        "title": "Brake Lever",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "slider1",
+            "label": "Brake Axis",
+            "role": "right_throttle_axis"
+          },
+          {
+            "ctrl": "button31",
+            "label": "Brake Btn",
+            "role": "right_brake_btn"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "top",
+        "title": "Face & Pinky Buttons",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button12",
+            "label": "Black",
+            "pinId": "black",
+            "role": "right_black_btn"
+          },
+          {
+            "ctrl": "button6",
+            "label": "Red",
+            "pinId": "red",
+            "role": "right_red_btn"
+          },
+          {
+            "ctrl": "button30",
+            "label": "Pinky",
+            "pinId": "pinky",
+            "role": "right_pinky_btn"
+          }
+        ]
+      },
+      {
+        "id": "mini",
+        "title": "Analog Mini-Stick",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "rotx",
+            "label": "Mini X",
+            "role": "right_mini_x"
+          },
+          {
+            "ctrl": "roty",
+            "label": "Mini Y",
+            "role": "right_mini_y"
+          },
+          {
+            "ctrl": "button5",
+            "label": "Press",
+            "role": "right_mini_press"
+          }
+        ]
+      },
+      {
+        "id": "cas",
+        "title": "Castle Hat (Mid 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button14",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_mid_hat_up"
+          },
+          {
+            "ctrl": "button17",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_mid_hat_left"
+          },
+          {
+            "ctrl": "button13",
+            "label": "Press",
+            "pos": "press",
+            "role": "right_mid_hat_press"
+          },
+          {
+            "ctrl": "button15",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_mid_hat_right"
+          },
+          {
+            "ctrl": "button16",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_mid_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "scr",
+        "title": "Thumb Scroll Wheel",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button24",
+            "label": "Scroll Up",
+            "role": "right_scroll_up"
+          },
+          {
+            "ctrl": "button23",
+            "label": "Scroll Down",
+            "role": "right_scroll_down"
+          },
+          {
+            "ctrl": "button22",
+            "label": "Click 1",
+            "role": "right_scroll_press"
+          },
+          {
+            "ctrl": "button21",
+            "label": "Deep 2",
+            "role": "right_scroll_deep"
+          }
+        ]
+      },
+      {
+        "id": "thm",
+        "title": "Thumb Hat (Lower 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button26",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_thumb_hat_up"
+          },
+          {
+            "ctrl": "button29",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_thumb_hat_left"
+          },
+          {
+            "ctrl": "button25",
+            "label": "Press",
+            "pos": "press",
+            "role": "right_thumb_hat_press"
+          },
+          {
+            "ctrl": "button27",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_thumb_hat_right"
+          },
+          {
+            "ctrl": "button28",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_thumb_hat_down"
+          }
+        ]
+      }
+    ]
+  },
+  "vpc_panel_1": {
+    "id": "vpc_panel_1",
+    "name": "Virpil VPC Control Panel #1",
+    "shortName": "VPC Panel #1",
+    "brand": "Virpil",
+    "side": "panel",
+    "kind": "panel1",
+    "imageKey": "panel1",
+    "product": "VPC Panel #1  {02593344-0000-0000-0000-504944564944}",
+    "productRegex": "VPC.*Panel.*#?1",
+    "pins": [
+      {
+        "id": "t12",
+        "label": "T1 / T2 Guarded",
+        "x": 28,
+        "y": 25
+      },
+      {
+        "id": "t34",
+        "label": "T3 / T4 Latching",
+        "x": 28,
+        "y": 45
+      },
+      {
+        "id": "b16",
+        "label": "LEDs B1–B6",
+        "x": 28,
+        "y": 68
+      },
+      {
+        "id": "b712",
+        "label": "LEDs B7–B12",
+        "x": 63,
+        "y": 23
+      },
+      {
+        "id": "dials",
+        "label": "A1 / A2 Dials",
+        "x": 63,
+        "y": 42
+      },
+      {
+        "id": "t510",
+        "label": "T5–T10 Toggles",
+        "x": 63,
+        "y": 63
+      },
+      {
+        "id": "enc",
+        "label": "E1–E3 Encoders",
+        "x": 63,
+        "y": 83
+      }
+    ],
+    "controls": {
+      "button1": {
+        "label": "B1 Pushbutton",
+        "group": "Left Buttons",
+        "desc": "Top-Left White LED"
+      },
+      "button2": {
+        "label": "B2 Pushbutton",
+        "group": "Left Buttons",
+        "desc": "Top-Right White LED"
+      },
+      "button3": {
+        "label": "B3 Pushbutton",
+        "group": "Left Buttons",
+        "desc": "Mid-Left White LED"
+      },
+      "button4": {
+        "label": "B4 Pushbutton",
+        "group": "Left Buttons",
+        "desc": "Mid-Right White LED"
+      },
+      "button5": {
+        "label": "B5 Pushbutton",
+        "group": "Left Buttons",
+        "desc": "Bot-Left White LED"
+      },
+      "button6": {
+        "label": "B6 Pushbutton",
+        "group": "Left Buttons",
+        "desc": "Bot-Right White LED"
+      },
+      "button7": {
+        "label": "B7 Pushbutton",
+        "group": "Right Buttons",
+        "desc": "Top-Left White LED"
+      },
+      "button8": {
+        "label": "B8 Pushbutton",
+        "group": "Right Buttons",
+        "desc": "Top-Right White LED"
+      },
+      "button9": {
+        "label": "B9 Pushbutton",
+        "group": "Right Buttons",
+        "desc": "Mid-Left White LED"
+      },
+      "button10": {
+        "label": "B10 Pushbutton",
+        "group": "Right Buttons",
+        "desc": "Mid-Right White LED"
+      },
+      "button11": {
+        "label": "B11 Pushbutton",
+        "group": "Right Buttons",
+        "desc": "Bot-Left White LED"
+      },
+      "button12": {
+        "label": "B12 Pushbutton",
+        "group": "Right Buttons",
+        "desc": "Bot-Right White LED"
+      },
+      "button13": {
+        "label": "T1 Guarded (Cover Closed)",
+        "group": "Emergency Switches",
+        "desc": "Left Red Guard Down"
+      },
+      "button14": {
+        "label": "T1 Guarded (Cover Open / UP)",
+        "group": "Emergency Switches",
+        "desc": "Left Red Guard Flip Up"
+      },
+      "button15": {
+        "label": "T2 Guarded (Cover Closed)",
+        "group": "Emergency Switches",
+        "desc": "Right Red Guard Down"
+      },
+      "button16": {
+        "label": "T2 Guarded (Cover Open / UP)",
+        "group": "Emergency Switches",
+        "desc": "Right Red Guard Flip Up"
+      },
+      "button17": {
+        "label": "T3 Toggle (Left)",
+        "group": "Upper Toggles",
+        "desc": "Mid-Left Switch Left"
+      },
+      "button18": {
+        "label": "T3 Toggle (Right)",
+        "group": "Upper Toggles",
+        "desc": "Mid-Left Switch Right"
+      },
+      "button19": {
+        "label": "T4 Toggle (Left)",
+        "group": "Upper Toggles",
+        "desc": "Mid-Right Switch Left"
+      },
+      "button20": {
+        "label": "T4 Toggle (Right)",
+        "group": "Upper Toggles",
+        "desc": "Mid-Right Switch Right"
+      },
+      "button21": {
+        "label": "T5 Toggle (Down)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 1 Left — Down"
+      },
+      "button22": {
+        "label": "T5 Toggle (Up)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 1 Left — Up"
+      },
+      "button23": {
+        "label": "T6 Toggle (Down)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 1 Mid — Down"
+      },
+      "button24": {
+        "label": "T6 Toggle (Up)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 1 Mid — Up"
+      },
+      "button25": {
+        "label": "T7 Toggle (Down)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 1 Right — Down"
+      },
+      "button26": {
+        "label": "T7 Toggle (Up)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 1 Right — Up"
+      },
+      "button27": {
+        "label": "T8 Toggle (Down)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 2 Left — Down"
+      },
+      "button28": {
+        "label": "T8 Toggle (Up)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 2 Left — Up"
+      },
+      "button29": {
+        "label": "T9 Toggle (Down)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 2 Mid — Down"
+      },
+      "button30": {
+        "label": "T9 Toggle (Up)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 2 Mid — Up"
+      },
+      "button31": {
+        "label": "T10 Toggle (Down)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 2 Right — Down"
+      },
+      "button32": {
+        "label": "T10 Toggle (Up)",
+        "group": "Switch Bank (T5-T10)",
+        "desc": "Row 2 Right — Up"
+      },
+      "button33": {
+        "label": "E1 Encoder (Press)",
+        "group": "Rotary Encoders",
+        "desc": "Left Knob Push"
+      },
+      "button34": {
+        "label": "E1 Encoder (CW)",
+        "group": "Rotary Encoders",
+        "desc": "Left Knob Clockwise"
+      },
+      "button35": {
+        "label": "E1 Encoder (CCW)",
+        "group": "Rotary Encoders",
+        "desc": "Left Knob Counter-CW"
+      },
+      "button36": {
+        "label": "E2 Encoder (Press)",
+        "group": "Rotary Encoders",
+        "desc": "Center Knob Push"
+      },
+      "button37": {
+        "label": "E2 Encoder (CCW)",
+        "group": "Rotary Encoders",
+        "desc": "Center Knob Counter-CW"
+      },
+      "button38": {
+        "label": "E2 Encoder (CW)",
+        "group": "Rotary Encoders",
+        "desc": "Center Knob Clockwise"
+      },
+      "button39": {
+        "label": "E3 Encoder (Press)",
+        "group": "Rotary Encoders",
+        "desc": "Right Knob Push"
+      },
+      "button40": {
+        "label": "E3 Encoder (CCW)",
+        "group": "Rotary Encoders",
+        "desc": "Right Knob Counter-CW"
+      },
+      "button41": {
+        "label": "E3 Encoder (CW)",
+        "group": "Rotary Encoders",
+        "desc": "Right Knob Clockwise"
+      },
+      "slider1": {
+        "label": "A1 Analog Dial",
+        "group": "Analog Dials",
+        "desc": "Left Dial (Unbound for safety)"
+      },
+      "slider2": {
+        "label": "A2 Analog Dial",
+        "group": "Analog Dials",
+        "desc": "Right Dial (Unbound for safety)"
+      }
+    }
+  },
+  "vpc_ace_torq": {
+    "id": "vpc_ace_torq",
+    "name": "Virpil VPC ACE-Torq / Rudder Pedals",
+    "shortName": "Rudder Pedals",
+    "brand": "Virpil",
+    "side": "pedals",
+    "kind": "pedals",
+    "imageKey": "pedals",
+    "product": "VPC ACE-Torq Rudder  {01F93344-0000-0000-0000-504944564944}",
+    "productRegex": "Torq|Rudder|Pedal|Crosswind",
+    "axes": [
+      {
+        "ctrl": "z",
+        "label": "Rudder Axis (Roll)",
+        "role": "pedal_roll"
+      }
+    ]
+  },
+  "tm_t16000m_l": {
+    "id": "tm_t16000m_l",
+    "name": "Thrustmaster T.16000M FCS (Left)",
+    "shortName": "T.16000M L",
+    "brand": "Thrustmaster",
+    "side": "left",
+    "kind": "stick",
+    "imageKey": null,
+    "product": "T.16000M  {B10A044F-0000-0000-0000-504944564944}",
+    "productRegex": "T\\.?16000M",
+    "pins": [],
+    "axes": [
+      {
+        "ctrl": "x",
+        "label": "X Axis (L/R)",
+        "role": "left_axis_x"
+      },
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Fwd/Bk)",
+        "role": "left_axis_y"
+      },
+      {
+        "ctrl": "rotz",
+        "label": "Z Twist (rotz)",
+        "role": "left_axis_twist"
+      },
+      {
+        "ctrl": "slider1",
+        "label": "Base Throttle",
+        "role": "left_throttle_axis"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "hat",
+        "title": "Top 4-Way POV Hat",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "hat1_up",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_mid_hat_up"
+          },
+          {
+            "ctrl": "hat1_left",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_mid_hat_left"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Ctr B2",
+            "pos": "press",
+            "role": "left_mid_hat_press"
+          },
+          {
+            "ctrl": "hat1_right",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_mid_hat_right"
+          },
+          {
+            "ctrl": "hat1_down",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_mid_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "grip",
+        "title": "Trigger & Top Grip Buttons",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Trigger",
+            "role": "left_trigger_1"
+          },
+          {
+            "ctrl": "button3",
+            "label": "Left Top",
+            "role": "left_red_btn"
+          },
+          {
+            "ctrl": "button4",
+            "label": "Right Top",
+            "role": "left_black_btn"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "b_left",
+        "title": "Base Left Cluster (B5–B10)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button5",
+            "label": "B5",
+            "role": "left_top_hat_up"
+          },
+          {
+            "ctrl": "button6",
+            "label": "B6",
+            "role": "left_top_hat_left"
+          },
+          {
+            "ctrl": "button7",
+            "label": "B7",
+            "role": "left_top_hat_right"
+          },
+          {
+            "ctrl": "button8",
+            "label": "B8",
+            "role": "left_top_hat_down"
+          },
+          {
+            "ctrl": "button9",
+            "label": "B9",
+            "role": "left_top_hat_press"
+          },
+          {
+            "ctrl": "button10",
+            "label": "B10",
+            "role": "left_pinky_btn"
+          }
+        ]
+      },
+      {
+        "id": "b_right",
+        "title": "Base Right Cluster (B11–B16)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button11",
+            "label": "B11",
+            "role": "left_base_f1"
+          },
+          {
+            "ctrl": "button12",
+            "label": "B12",
+            "role": "left_base_f2"
+          },
+          {
+            "ctrl": "button13",
+            "label": "B13",
+            "role": "left_base_f3"
+          },
+          {
+            "ctrl": "button14",
+            "label": "B14",
+            "role": "left_side_fwd"
+          },
+          {
+            "ctrl": "button15",
+            "label": "B15",
+            "role": "left_side_back"
+          },
+          {
+            "ctrl": "button16",
+            "label": "B16",
+            "role": "left_base_sw_up"
+          }
+        ]
+      }
+    ]
+  },
+  "tm_t16000m_r": {
+    "id": "tm_t16000m_r",
+    "name": "Thrustmaster T.16000M FCS (Right)",
+    "shortName": "T.16000M R",
+    "brand": "Thrustmaster",
+    "side": "right",
+    "kind": "stick",
+    "imageKey": null,
+    "product": "T.16000M  {B10A044F-0000-0000-0000-504944564944}",
+    "productRegex": "T\\.?16000M",
+    "pins": [],
+    "axes": [
+      {
+        "ctrl": "x",
+        "label": "X Axis (L/R)",
+        "role": "right_axis_x"
+      },
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Fwd/Bk)",
+        "role": "right_axis_y"
+      },
+      {
+        "ctrl": "rotz",
+        "label": "Z Twist (rotz)",
+        "role": "right_axis_twist"
+      },
+      {
+        "ctrl": "slider1",
+        "label": "Base Throttle",
+        "role": "right_throttle_axis"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "hat",
+        "title": "Top 4-Way POV Hat",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "hat1_up",
+            "label": "Up",
+            "pos": "up",
+            "role": "right_mid_hat_up"
+          },
+          {
+            "ctrl": "hat1_left",
+            "label": "Left",
+            "pos": "left",
+            "role": "right_mid_hat_left"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Ctr B2",
+            "pos": "press",
+            "role": "right_mid_hat_press"
+          },
+          {
+            "ctrl": "hat1_right",
+            "label": "Right",
+            "pos": "right",
+            "role": "right_mid_hat_right"
+          },
+          {
+            "ctrl": "hat1_down",
+            "label": "Down",
+            "pos": "down",
+            "role": "right_mid_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "grip",
+        "title": "Trigger & Top Grip Buttons",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Trigger",
+            "role": "right_trigger_1"
+          },
+          {
+            "ctrl": "button3",
+            "label": "Left Top",
+            "role": "right_red_btn"
+          },
+          {
+            "ctrl": "button4",
+            "label": "Right Top",
+            "role": "right_black_btn"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "b_left",
+        "title": "Base Left Cluster (B5–B10)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button5",
+            "label": "B5",
+            "role": "right_top_hat_up"
+          },
+          {
+            "ctrl": "button6",
+            "label": "B6",
+            "role": "right_top_hat_left"
+          },
+          {
+            "ctrl": "button7",
+            "label": "B7",
+            "role": "right_top_hat_right"
+          },
+          {
+            "ctrl": "button8",
+            "label": "B8",
+            "role": "right_top_hat_down"
+          },
+          {
+            "ctrl": "button9",
+            "label": "B9",
+            "role": "right_top_hat_press"
+          },
+          {
+            "ctrl": "button10",
+            "label": "B10",
+            "role": "right_pinky_btn"
+          }
+        ]
+      },
+      {
+        "id": "b_right",
+        "title": "Base Right Cluster (B11–B16)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button11",
+            "label": "B11",
+            "role": "right_base_f1"
+          },
+          {
+            "ctrl": "button12",
+            "label": "B12",
+            "role": "right_base_f2"
+          },
+          {
+            "ctrl": "button13",
+            "label": "B13",
+            "role": "right_base_f3"
+          },
+          {
+            "ctrl": "button14",
+            "label": "B14",
+            "role": "right_side_fwd"
+          },
+          {
+            "ctrl": "button15",
+            "label": "B15",
+            "role": "right_side_back"
+          },
+          {
+            "ctrl": "button16",
+            "label": "B16",
+            "role": "right_base_sw_up"
+          }
+        ]
+      }
+    ]
+  },
+  "logitech_g915x": {
+    "id": "logitech_g915x",
+    "name": "Logitech G915 X LIGHTSPEED Keyboard",
+    "shortName": "Logitech G915 X",
+    "brand": "Logitech",
+    "side": "keyboard",
+    "kind": "keyboard",
+    "imageKey": null,
+    "product": "Keyboard  {6F1D2B61-D5A0-11CF-BFC7-444553540000}",
+    "productRegex": "^Keyboard\\b",
+    "gKeys": [
+      "g1",
+      "g2",
+      "g3",
+      "g4",
+      "g5"
+    ],
+    "rows": [
+      [
+        {
+          "k": "escape",
+          "l": "Esc"
+        },
+        {
+          "k": "f1",
+          "l": "F1"
+        },
+        {
+          "k": "f2",
+          "l": "F2"
+        },
+        {
+          "k": "f3",
+          "l": "F3"
+        },
+        {
+          "k": "f4",
+          "l": "F4"
+        },
+        {
+          "k": "f5",
+          "l": "F5"
+        },
+        {
+          "k": "f6",
+          "l": "F6"
+        },
+        {
+          "k": "f7",
+          "l": "F7"
+        },
+        {
+          "k": "f8",
+          "l": "F8"
+        },
+        {
+          "k": "f9",
+          "l": "F9"
+        },
+        {
+          "k": "f10",
+          "l": "F10"
+        },
+        {
+          "k": "f11",
+          "l": "F11"
+        },
+        {
+          "k": "f12",
+          "l": "F12"
+        }
+      ],
+      [
+        {
+          "k": "grave",
+          "l": "~"
+        },
+        {
+          "k": "1",
+          "l": "1"
+        },
+        {
+          "k": "2",
+          "l": "2"
+        },
+        {
+          "k": "3",
+          "l": "3"
+        },
+        {
+          "k": "4",
+          "l": "4"
+        },
+        {
+          "k": "5",
+          "l": "5"
+        },
+        {
+          "k": "6",
+          "l": "6"
+        },
+        {
+          "k": "7",
+          "l": "7"
+        },
+        {
+          "k": "8",
+          "l": "8"
+        },
+        {
+          "k": "9",
+          "l": "9"
+        },
+        {
+          "k": "0",
+          "l": "0"
+        },
+        {
+          "k": "minus",
+          "l": "-"
+        },
+        {
+          "k": "equals",
+          "l": "="
+        },
+        {
+          "k": "backspace",
+          "l": "Bksp",
+          "w": 2
+        }
+      ],
+      [
+        {
+          "k": "tab",
+          "l": "Tab",
+          "w": 1.5
+        },
+        {
+          "k": "q",
+          "l": "Q"
+        },
+        {
+          "k": "w",
+          "l": "W"
+        },
+        {
+          "k": "e",
+          "l": "E"
+        },
+        {
+          "k": "r",
+          "l": "R"
+        },
+        {
+          "k": "t",
+          "l": "T"
+        },
+        {
+          "k": "y",
+          "l": "Y"
+        },
+        {
+          "k": "u",
+          "l": "U"
+        },
+        {
+          "k": "i",
+          "l": "I"
+        },
+        {
+          "k": "o",
+          "l": "O"
+        },
+        {
+          "k": "p",
+          "l": "P"
+        },
+        {
+          "k": "lbracket",
+          "l": "["
+        },
+        {
+          "k": "rbracket",
+          "l": "]"
+        },
+        {
+          "k": "backslash",
+          "l": "\\",
+          "w": 1.5
+        }
+      ],
+      [
+        {
+          "k": "capslock",
+          "l": "Caps",
+          "w": 1.8
+        },
+        {
+          "k": "a",
+          "l": "A"
+        },
+        {
+          "k": "s",
+          "l": "S"
+        },
+        {
+          "k": "d",
+          "l": "D"
+        },
+        {
+          "k": "f",
+          "l": "F"
+        },
+        {
+          "k": "g",
+          "l": "G"
+        },
+        {
+          "k": "h",
+          "l": "H"
+        },
+        {
+          "k": "j",
+          "l": "J"
+        },
+        {
+          "k": "k",
+          "l": "K"
+        },
+        {
+          "k": "l",
+          "l": "L"
+        },
+        {
+          "k": "semicolon",
+          "l": ";"
+        },
+        {
+          "k": "apostrophe",
+          "l": "'"
+        },
+        {
+          "k": "enter",
+          "l": "Enter",
+          "w": 2.2
+        }
+      ],
+      [
+        {
+          "k": "lshift",
+          "l": "L-Shift",
+          "w": 2.3
+        },
+        {
+          "k": "z",
+          "l": "Z"
+        },
+        {
+          "k": "x",
+          "l": "X"
+        },
+        {
+          "k": "c",
+          "l": "C"
+        },
+        {
+          "k": "v",
+          "l": "V"
+        },
+        {
+          "k": "b",
+          "l": "B"
+        },
+        {
+          "k": "n",
+          "l": "N"
+        },
+        {
+          "k": "m",
+          "l": "M"
+        },
+        {
+          "k": "comma",
+          "l": ","
+        },
+        {
+          "k": "period",
+          "l": "."
+        },
+        {
+          "k": "slash",
+          "l": "/"
+        },
+        {
+          "k": "rshift",
+          "l": "R-Shift",
+          "w": 2.7
+        }
+      ],
+      [
+        {
+          "k": "lctrl",
+          "l": "L-Ctrl",
+          "w": 1.4
+        },
+        {
+          "k": "lalt",
+          "l": "L-Alt",
+          "w": 1.4
+        },
+        {
+          "k": "space",
+          "l": "Space",
+          "w": 6.4
+        },
+        {
+          "k": "ralt",
+          "l": "R-Alt",
+          "w": 1.4
+        },
+        {
+          "k": "rctrl",
+          "l": "R-Ctrl",
+          "w": 1.4
+        },
+        {
+          "k": "left",
+          "l": "◀"
+        },
+        {
+          "k": "up",
+          "l": "▲"
+        },
+        {
+          "k": "down",
+          "l": "▼"
+        },
+        {
+          "k": "right",
+          "l": "▶"
+        }
+      ]
+    ],
+    "numpad": [
+      {
+        "k": "insert",
+        "l": "Ins"
+      },
+      {
+        "k": "home",
+        "l": "Home"
+      },
+      {
+        "k": "pgup",
+        "l": "PgUp"
+      },
+      {
+        "k": "delete",
+        "l": "Del"
+      },
+      {
+        "k": "end",
+        "l": "End"
+      },
+      {
+        "k": "pgdn",
+        "l": "PgDn"
+      },
+      {
+        "k": "np_7",
+        "l": "N7"
+      },
+      {
+        "k": "np_8",
+        "l": "N8"
+      },
+      {
+        "k": "np_9",
+        "l": "N9"
+      },
+      {
+        "k": "np_4",
+        "l": "N4"
+      },
+      {
+        "k": "np_5",
+        "l": "N5"
+      },
+      {
+        "k": "np_6",
+        "l": "N6"
+      },
+      {
+        "k": "np_1",
+        "l": "N1"
+      },
+      {
+        "k": "np_2",
+        "l": "N2"
+      },
+      {
+        "k": "np_3",
+        "l": "N3"
+      },
+      {
+        "k": "np_0",
+        "l": "N0"
+      },
+      {
+        "k": "np_plus",
+        "l": "N+"
+      },
+      {
+        "k": "np_minus",
+        "l": "N-"
+      }
+    ]
+  },
+  "logitech_g502x": {
+    "id": "logitech_g502x",
+    "name": "Logitech G502 X Gaming Mouse",
+    "shortName": "Logitech G502 X",
+    "brand": "Logitech",
+    "side": "mouse",
+    "kind": "mouse",
+    "imageKey": null,
+    "product": "Mouse  {6F1D2B60-D5A0-11CF-BFC7-444553540000}",
+    "productRegex": "^Mouse\\b",
+    "pins": [
+      {
+        "id": "primary",
+        "label": "LMB / RMB",
+        "x": 50,
+        "y": 22
+      },
+      {
+        "id": "wheel",
+        "label": "Scroll & Tilt",
+        "x": 50,
+        "y": 32
+      },
+      {
+        "id": "index",
+        "label": "G8 / G7 DPI Edge",
+        "x": 27,
+        "y": 24
+      },
+      {
+        "id": "thumb",
+        "label": "G5 / G4 Thumb",
+        "x": 21,
+        "y": 46
+      },
+      {
+        "id": "sniper",
+        "label": "DPI-Shift Paddle",
+        "x": 18,
+        "y": 58
+      },
+      {
+        "id": "spine",
+        "label": "G9 Profile Spine",
+        "x": 50,
+        "y": 48
+      }
+    ],
+    "axes": [
+      {
+        "ctrl": "maxis_x",
+        "label": "Mouse X (Aim / Yaw)",
+        "role": "mouse_x"
+      },
+      {
+        "ctrl": "maxis_y",
+        "label": "Mouse Y (Aim / Pitch)",
+        "role": "mouse_y"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "index",
+        "title": "Index Edge Buttons (G HUB)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "ghub_g8",
+            "label": "G8 (Upper / DPI+)",
+            "role": null,
+            "ghub": true
+          },
+          {
+            "ctrl": "ghub_g7",
+            "label": "G7 (Lower / DPI-)",
+            "role": null,
+            "ghub": true
+          }
+        ]
+      },
+      {
+        "id": "thumb",
+        "title": "Thumb Buttons (Native SC)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "mouse5",
+            "label": "G5 Forward (M5)",
+            "role": "mouse_5"
+          },
+          {
+            "ctrl": "mouse4",
+            "label": "G4 Back (M4)",
+            "role": "mouse_4"
+          }
+        ]
+      },
+      {
+        "id": "sniper",
+        "title": "DPI-Shift Thumb Paddle (G HUB)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "ghub_dpi_shift",
+            "label": "DPI-Shift / Sniper",
+            "role": null,
+            "ghub": true
+          },
+          {
+            "ctrl": "ghub_g9",
+            "label": "G9 Top Spine",
+            "role": null,
+            "ghub": true
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "primary",
+        "title": "Primary Clicks (Native SC)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "mouse1",
+            "label": "Left Click (M1)",
+            "role": "mouse_1"
+          },
+          {
+            "ctrl": "mouse2",
+            "label": "Right Click (M2)",
+            "role": "mouse_2"
+          }
+        ]
+      },
+      {
+        "id": "wheel",
+        "title": "Scroll Wheel & Tilt",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "mwheel_up",
+            "label": "Scroll Up",
+            "role": "mouse_wheel_up"
+          },
+          {
+            "ctrl": "mouse3",
+            "label": "Wheel Click (M3)",
+            "role": "mouse_3"
+          },
+          {
+            "ctrl": "mwheel_down",
+            "label": "Scroll Down",
+            "role": "mouse_wheel_down"
+          },
+          {
+            "ctrl": "ghub_tilt_l",
+            "label": "Tilt L (G HUB)",
+            "role": null,
+            "ghub": true
+          },
+          {
+            "ctrl": "ghub_tilt_r",
+            "label": "Tilt R (G HUB)",
+            "role": null,
+            "ghub": true
+          }
+        ]
+      }
+    ]
+  },
+  "vkb_evo_ot_l": {
+    "id": "vkb_evo_ot_l",
+    "name": "VKB Gladiator NXT EVO Omni Throttle (Left)",
+    "shortName": "VKB Omni L",
+    "brand": "VKB",
+    "side": "left",
+    "kind": "stick",
+    "imageKey": "vkb_evo_left",
+    "product": " VKBsim Gladiator EVO OT L    {0201231D-0000-0000-0000-504944564944}",
+    "productRegex": "VKB.*(?:Gladiator.*(?:OT|Omni)|Omni\\s*Throttle)",
+    "pins": [
+      {
+        "id": "a4",
+        "label": "A4 Top Hat",
+        "x": 68,
+        "y": 10
+      },
+      {
+        "id": "a1",
+        "label": "A1 Mini-Stick / POV",
+        "x": 79,
+        "y": 11
+      },
+      {
+        "id": "a3",
+        "label": "A3 Mid Hat",
+        "x": 71,
+        "y": 18
+      },
+      {
+        "id": "a2",
+        "label": "A2 Red Button",
+        "x": 79,
+        "y": 21
+      },
+      {
+        "id": "c1",
+        "label": "C1 Thumb Hat",
+        "x": 67,
+        "y": 35
+      },
+      {
+        "id": "trig",
+        "label": "Main Trigger",
+        "x": 85,
+        "y": 28
+      },
+      {
+        "id": "rapid",
+        "label": "Rapid-Fire Trigger",
+        "x": 92,
+        "y": 26
+      },
+      {
+        "id": "base_f",
+        "label": "F1 / F2 / F3 Base",
+        "x": 36,
+        "y": 71
+      },
+      {
+        "id": "base_w",
+        "label": "En1 / T1 / Sw1 Base",
+        "x": 26,
+        "y": 82
+      }
+    ],
+    "axes": [
+      {
+        "ctrl": "y",
+        "label": "Y Axis (Throttle Fwd/Back)",
+        "role": "left_axis_y"
+      },
+      {
+        "ctrl": "x",
+        "label": "X Axis (Strafe L/R)",
+        "role": "left_axis_x"
+      },
+      {
+        "ctrl": "rotz",
+        "label": "Z Twist (Up/Down Strafe)",
+        "role": "left_axis_twist"
+      },
+      {
+        "ctrl": "z",
+        "label": "Base Mini-Throttle (T1)",
+        "role": "left_throttle_axis"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "a4",
+        "title": "A4 Hat (Top Outer 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button11",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_top_hat_up"
+          },
+          {
+            "ctrl": "button14",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_top_hat_left"
+          },
+          {
+            "ctrl": "button15",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_top_hat_press"
+          },
+          {
+            "ctrl": "button12",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_top_hat_right"
+          },
+          {
+            "ctrl": "button13",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_top_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "rapid",
+        "title": "Rapid-Fire Trigger (Upper)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button21",
+            "label": "Push Fwd",
+            "role": "left_side_fwd"
+          },
+          {
+            "ctrl": "button22",
+            "label": "Pull Back",
+            "role": "left_side_back"
+          }
+        ]
+      },
+      {
+        "id": "trig",
+        "title": "Main 2-Stage Trigger",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Stage 1",
+            "role": "left_trigger_1"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Stage 2 (Deep)",
+            "role": "left_trigger_2"
+          }
+        ]
+      },
+      {
+        "id": "base_w",
+        "title": "Base Encoders (En1 & Sw1)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button23",
+            "label": "En1 Up",
+            "role": "left_scroll_up"
+          },
+          {
+            "ctrl": "button24",
+            "label": "En1 Down",
+            "role": "left_scroll_down"
+          },
+          {
+            "ctrl": "button25",
+            "label": "Sw1 Up",
+            "role": "left_base_sw_up"
+          },
+          {
+            "ctrl": "button26",
+            "label": "Sw1 Down",
+            "role": "left_base_sw_down"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "a2",
+        "title": "Face, Index & Pinky Buttons",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button3",
+            "label": "A2 Red",
+            "role": "left_red_btn"
+          },
+          {
+            "ctrl": "button4",
+            "label": "B1 Index",
+            "role": "left_black_btn"
+          },
+          {
+            "ctrl": "button5",
+            "label": "D1 Pinky",
+            "role": "left_pinky_btn"
+          }
+        ]
+      },
+      {
+        "id": "a1",
+        "title": "A1 Mini-Stick / POV Hat",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "hat1_up",
+            "label": "POV Up",
+            "pos": "up",
+            "role": "left_pov_up"
+          },
+          {
+            "ctrl": "hat1_left",
+            "label": "POV Left",
+            "pos": "left",
+            "role": "left_pov_left"
+          },
+          {
+            "ctrl": "roty",
+            "label": "Analog Y",
+            "pos": "press",
+            "role": "left_mini_y"
+          },
+          {
+            "ctrl": "hat1_right",
+            "label": "POV Right",
+            "pos": "right",
+            "role": "left_pov_right"
+          },
+          {
+            "ctrl": "hat1_down",
+            "label": "POV Down",
+            "pos": "down",
+            "role": "left_pov_down"
+          }
+        ]
+      },
+      {
+        "id": "a3",
+        "title": "A3 Hat (Mid 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button6",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_mid_hat_up"
+          },
+          {
+            "ctrl": "button9",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_mid_hat_left"
+          },
+          {
+            "ctrl": "button10",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_mid_hat_press"
+          },
+          {
+            "ctrl": "button7",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_mid_hat_right"
+          },
+          {
+            "ctrl": "button8",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_mid_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "c1",
+        "title": "C1 Thumb Hat (Lower 5-Way)",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button16",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_thumb_hat_up"
+          },
+          {
+            "ctrl": "button19",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_thumb_hat_left"
+          },
+          {
+            "ctrl": "button20",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_thumb_hat_press"
+          },
+          {
+            "ctrl": "button17",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_thumb_hat_right"
+          },
+          {
+            "ctrl": "button18",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_thumb_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "base_f",
+        "title": "Base Pushbuttons (F2 / F1 / F3)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button28",
+            "label": "F2 (Left)",
+            "role": "left_base_f2"
+          },
+          {
+            "ctrl": "button27",
+            "label": "F1 (Mid)",
+            "role": "left_base_f1"
+          },
+          {
+            "ctrl": "button29",
+            "label": "F3 (Right)",
+            "role": "left_base_f3"
+          }
+        ]
+      }
+    ]
+  },
+  "vpc_cm3_throttle": {
+    "id": "vpc_cm3_throttle",
+    "name": "Virpil VPC MongoosT-50CM3 Throttle",
+    "shortName": "VPC CM3 Throttle",
+    "brand": "Virpil",
+    "side": "left",
+    "kind": "stick",
+    "imageKey": null,
+    "product": "VPC Throttle MT-50CM3  {81943344-0000-0000-0000-504944564944}",
+    "productRegex": "VPC.*Throttle|MT-?50\\s*CM[23]",
+    "pins": [],
+    "axes": [
+      {
+        "ctrl": "y",
+        "label": "Main Throttle Axis (Right Lever)",
+        "role": "left_axis_y"
+      },
+      {
+        "ctrl": "x",
+        "label": "Split Throttle Axis (Left Lever)",
+        "role": "left_throttle_axis"
+      },
+      {
+        "ctrl": "rx",
+        "label": "Thumb Mini-Stick X",
+        "role": "left_axis_x"
+      },
+      {
+        "ctrl": "ry",
+        "label": "Thumb Mini-Stick Y",
+        "role": "left_mini_y"
+      },
+      {
+        "ctrl": "z",
+        "label": "Flaps Lever Axis",
+        "role": "left_axis_twist"
+      },
+      {
+        "ctrl": "slider1",
+        "label": "Grip Rotary Dial (Slider)",
+        "role": "left_slider_axis"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "cm3_hat_top",
+        "title": "Upper Thumb 5-Way Hat",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button1",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_top_hat_up"
+          },
+          {
+            "ctrl": "button4",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_top_hat_left"
+          },
+          {
+            "ctrl": "button5",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_top_hat_press"
+          },
+          {
+            "ctrl": "button2",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_top_hat_right"
+          },
+          {
+            "ctrl": "button3",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_top_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "cm3_hat_idx",
+        "title": "Index 5-Way Hat",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button6",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_mid_hat_up"
+          },
+          {
+            "ctrl": "button9",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_mid_hat_left"
+          },
+          {
+            "ctrl": "button10",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_mid_hat_press"
+          },
+          {
+            "ctrl": "button7",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_mid_hat_right"
+          },
+          {
+            "ctrl": "button8",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_mid_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "cm3_grip_btns",
+        "title": "Grip Triggers, Encoders & Side Buttons",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button11",
+            "label": "Pinky Switch",
+            "role": "left_trigger_1"
+          },
+          {
+            "ctrl": "button12",
+            "label": "Ring Finger Btn",
+            "role": "left_pinky_btn"
+          },
+          {
+            "ctrl": "button13",
+            "label": "Grip Enc Up",
+            "role": "left_scroll_up"
+          },
+          {
+            "ctrl": "button14",
+            "label": "Grip Enc Down",
+            "role": "left_scroll_down"
+          },
+          {
+            "ctrl": "button15",
+            "label": "Red Grip Btn",
+            "role": "left_red_btn"
+          },
+          {
+            "ctrl": "button16",
+            "label": "Black Grip Btn",
+            "role": "left_black_btn"
+          },
+          {
+            "ctrl": "button17",
+            "label": "Side Rocker Fwd",
+            "role": "left_side_fwd"
+          },
+          {
+            "ctrl": "button18",
+            "label": "Side Rocker Back",
+            "role": "left_side_back"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "cm3_hat_thumb",
+        "title": "Lower Thumb 5-Way Hat",
+        "layout": "hat",
+        "controls": [
+          {
+            "ctrl": "button19",
+            "label": "Up",
+            "pos": "up",
+            "role": "left_thumb_hat_up"
+          },
+          {
+            "ctrl": "button22",
+            "label": "Left",
+            "pos": "left",
+            "role": "left_thumb_hat_left"
+          },
+          {
+            "ctrl": "button23",
+            "label": "Press",
+            "pos": "press",
+            "role": "left_thumb_hat_press"
+          },
+          {
+            "ctrl": "button20",
+            "label": "Right",
+            "pos": "right",
+            "role": "left_thumb_hat_right"
+          },
+          {
+            "ctrl": "button21",
+            "label": "Down",
+            "pos": "down",
+            "role": "left_thumb_hat_down"
+          }
+        ]
+      },
+      {
+        "id": "cm3_base_toggles",
+        "title": "Base Momentary Toggles (T5–T7)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "button24",
+            "label": "T5 Up",
+            "role": "left_base_sw_up"
+          },
+          {
+            "ctrl": "button25",
+            "label": "T5 Down",
+            "role": "left_base_sw_down"
+          },
+          {
+            "ctrl": "button26",
+            "label": "T6 Up",
+            "role": "left_pov_up"
+          },
+          {
+            "ctrl": "button27",
+            "label": "T6 Down",
+            "role": "left_pov_down"
+          },
+          {
+            "ctrl": "button28",
+            "label": "T7 Up",
+            "role": "left_pov_left"
+          },
+          {
+            "ctrl": "button29",
+            "label": "T7 Down",
+            "role": "left_pov_right"
+          }
+        ]
+      },
+      {
+        "id": "cm3_base_b1_b6",
+        "title": "Base Pushbuttons (B1–B6)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button30",
+            "label": "B1",
+            "role": "left_base_f1"
+          },
+          {
+            "ctrl": "button31",
+            "label": "B2",
+            "role": "left_base_f2"
+          },
+          {
+            "ctrl": "button32",
+            "label": "B3",
+            "role": "left_base_f3"
+          },
+          {
+            "ctrl": "button33",
+            "label": "B4",
+            "role": "left_trigger_2"
+          },
+          {
+            "ctrl": "button34",
+            "label": "B5",
+            "role": "left_base_b5"
+          },
+          {
+            "ctrl": "button35",
+            "label": "B6",
+            "role": "left_base_b6"
+          }
+        ]
+      },
+      {
+        "id": "cm3_base_enc",
+        "title": "Base Encoders (E1 & E2)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "button36",
+            "label": "E1 CCW",
+            "role": "left_enc1_ccw"
+          },
+          {
+            "ctrl": "button37",
+            "label": "E1 Push",
+            "role": "left_enc1_push"
+          },
+          {
+            "ctrl": "button38",
+            "label": "E1 CW",
+            "role": "left_enc1_cw"
+          },
+          {
+            "ctrl": "button39",
+            "label": "E2 CCW",
+            "role": "left_enc2_ccw"
+          },
+          {
+            "ctrl": "button40",
+            "label": "E2 Push",
+            "role": "left_enc2_push"
+          },
+          {
+            "ctrl": "button41",
+            "label": "E2 CW",
+            "role": "left_enc2_cw"
+          }
+        ]
+      }
+    ]
+  },
+  "generic_keyboard": {
+    "id": "generic_keyboard",
+    "name": "Generic 104-Key Keyboard",
+    "shortName": "104-Key Keyboard",
+    "brand": "Generic",
+    "side": "keyboard",
+    "kind": "keyboard",
+    "imageKey": null,
+    "product": "Keyboard  {6F1D2B61-D5A0-11CF-BFC7-444553540000}",
+    "pins": [],
+    "axes": [],
+    "outerGroups": [],
+    "innerGroups": [],
+    "rows": [
+      [
+        {
+          "k": "escape",
+          "l": "Esc"
+        },
+        {
+          "k": "f1",
+          "l": "F1"
+        },
+        {
+          "k": "f2",
+          "l": "F2"
+        },
+        {
+          "k": "f3",
+          "l": "F3"
+        },
+        {
+          "k": "f4",
+          "l": "F4"
+        },
+        {
+          "k": "f5",
+          "l": "F5"
+        },
+        {
+          "k": "f6",
+          "l": "F6"
+        },
+        {
+          "k": "f7",
+          "l": "F7"
+        },
+        {
+          "k": "f8",
+          "l": "F8"
+        },
+        {
+          "k": "f9",
+          "l": "F9"
+        },
+        {
+          "k": "f10",
+          "l": "F10"
+        },
+        {
+          "k": "f11",
+          "l": "F11"
+        },
+        {
+          "k": "f12",
+          "l": "F12"
+        }
+      ],
+      [
+        {
+          "k": "grave",
+          "l": "~"
+        },
+        {
+          "k": "1",
+          "l": "1"
+        },
+        {
+          "k": "2",
+          "l": "2"
+        },
+        {
+          "k": "3",
+          "l": "3"
+        },
+        {
+          "k": "4",
+          "l": "4"
+        },
+        {
+          "k": "5",
+          "l": "5"
+        },
+        {
+          "k": "6",
+          "l": "6"
+        },
+        {
+          "k": "7",
+          "l": "7"
+        },
+        {
+          "k": "8",
+          "l": "8"
+        },
+        {
+          "k": "9",
+          "l": "9"
+        },
+        {
+          "k": "0",
+          "l": "0"
+        },
+        {
+          "k": "minus",
+          "l": "-"
+        },
+        {
+          "k": "equals",
+          "l": "="
+        },
+        {
+          "k": "backspace",
+          "l": "Bksp",
+          "w": 2
+        }
+      ],
+      [
+        {
+          "k": "tab",
+          "l": "Tab",
+          "w": 1.5
+        },
+        {
+          "k": "q",
+          "l": "Q"
+        },
+        {
+          "k": "w",
+          "l": "W"
+        },
+        {
+          "k": "e",
+          "l": "E"
+        },
+        {
+          "k": "r",
+          "l": "R"
+        },
+        {
+          "k": "t",
+          "l": "T"
+        },
+        {
+          "k": "y",
+          "l": "Y"
+        },
+        {
+          "k": "u",
+          "l": "U"
+        },
+        {
+          "k": "i",
+          "l": "I"
+        },
+        {
+          "k": "o",
+          "l": "O"
+        },
+        {
+          "k": "p",
+          "l": "P"
+        },
+        {
+          "k": "lbracket",
+          "l": "["
+        },
+        {
+          "k": "rbracket",
+          "l": "]"
+        },
+        {
+          "k": "backslash",
+          "l": "\\",
+          "w": 1.5
+        }
+      ],
+      [
+        {
+          "k": "capslock",
+          "l": "Caps",
+          "w": 1.8
+        },
+        {
+          "k": "a",
+          "l": "A"
+        },
+        {
+          "k": "s",
+          "l": "S"
+        },
+        {
+          "k": "d",
+          "l": "D"
+        },
+        {
+          "k": "f",
+          "l": "F"
+        },
+        {
+          "k": "g",
+          "l": "G"
+        },
+        {
+          "k": "h",
+          "l": "H"
+        },
+        {
+          "k": "j",
+          "l": "J"
+        },
+        {
+          "k": "k",
+          "l": "K"
+        },
+        {
+          "k": "l",
+          "l": "L"
+        },
+        {
+          "k": "semicolon",
+          "l": ";"
+        },
+        {
+          "k": "apostrophe",
+          "l": "'"
+        },
+        {
+          "k": "enter",
+          "l": "Enter",
+          "w": 2.2
+        }
+      ],
+      [
+        {
+          "k": "lshift",
+          "l": "L-Shift",
+          "w": 2.3
+        },
+        {
+          "k": "z",
+          "l": "Z"
+        },
+        {
+          "k": "x",
+          "l": "X"
+        },
+        {
+          "k": "c",
+          "l": "C"
+        },
+        {
+          "k": "v",
+          "l": "V"
+        },
+        {
+          "k": "b",
+          "l": "B"
+        },
+        {
+          "k": "n",
+          "l": "N"
+        },
+        {
+          "k": "m",
+          "l": "M"
+        },
+        {
+          "k": "comma",
+          "l": ","
+        },
+        {
+          "k": "period",
+          "l": "."
+        },
+        {
+          "k": "slash",
+          "l": "/"
+        },
+        {
+          "k": "rshift",
+          "l": "R-Shift",
+          "w": 2.7
+        }
+      ],
+      [
+        {
+          "k": "lctrl",
+          "l": "L-Ctrl",
+          "w": 1.4
+        },
+        {
+          "k": "lalt",
+          "l": "L-Alt",
+          "w": 1.4
+        },
+        {
+          "k": "space",
+          "l": "Space",
+          "w": 6.4
+        },
+        {
+          "k": "ralt",
+          "l": "R-Alt",
+          "w": 1.4
+        },
+        {
+          "k": "rctrl",
+          "l": "R-Ctrl",
+          "w": 1.4
+        },
+        {
+          "k": "left",
+          "l": "◀"
+        },
+        {
+          "k": "up",
+          "l": "▲"
+        },
+        {
+          "k": "down",
+          "l": "▼"
+        },
+        {
+          "k": "right",
+          "l": "▶"
+        }
+      ]
+    ],
+    "numpad": [
+      {
+        "k": "insert",
+        "l": "Ins"
+      },
+      {
+        "k": "home",
+        "l": "Home"
+      },
+      {
+        "k": "pgup",
+        "l": "PgUp"
+      },
+      {
+        "k": "delete",
+        "l": "Del"
+      },
+      {
+        "k": "end",
+        "l": "End"
+      },
+      {
+        "k": "pgdn",
+        "l": "PgDn"
+      },
+      {
+        "k": "np_7",
+        "l": "N7"
+      },
+      {
+        "k": "np_8",
+        "l": "N8"
+      },
+      {
+        "k": "np_9",
+        "l": "N9"
+      },
+      {
+        "k": "np_4",
+        "l": "N4"
+      },
+      {
+        "k": "np_5",
+        "l": "N5"
+      },
+      {
+        "k": "np_6",
+        "l": "N6"
+      },
+      {
+        "k": "np_1",
+        "l": "N1"
+      },
+      {
+        "k": "np_2",
+        "l": "N2"
+      },
+      {
+        "k": "np_3",
+        "l": "N3"
+      },
+      {
+        "k": "np_0",
+        "l": "N0"
+      },
+      {
+        "k": "np_plus",
+        "l": "N+"
+      },
+      {
+        "k": "np_minus",
+        "l": "N-"
+      }
+    ]
+  },
+  "generic_mouse": {
+    "id": "generic_mouse",
+    "name": "Generic 5-Button Mouse",
+    "shortName": "5-Button Mouse",
+    "brand": "Generic",
+    "side": "mouse",
+    "kind": "mouse",
+    "imageKey": null,
+    "product": "Mouse  {6F1D2B60-D5A0-11CF-BFC7-444553540000}",
+    "pins": [
+      {
+        "id": "primary",
+        "label": "LMB / RMB",
+        "x": 50,
+        "y": 22
+      },
+      {
+        "id": "wheel",
+        "label": "Scroll & M3",
+        "x": 50,
+        "y": 32
+      },
+      {
+        "id": "thumb",
+        "label": "M5 / M4 Side",
+        "x": 21,
+        "y": 46
+      }
+    ],
+    "axes": [
+      {
+        "ctrl": "maxis_x",
+        "label": "Mouse X (Aim / Yaw)",
+        "role": "mouse_x"
+      },
+      {
+        "ctrl": "maxis_y",
+        "label": "Mouse Y (Aim / Pitch)",
+        "role": "mouse_y"
+      }
+    ],
+    "outerGroups": [
+      {
+        "id": "thumb",
+        "title": "Side Thumb Buttons (Native SC)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "mouse5",
+            "label": "Forward (M5)",
+            "role": "mouse_5"
+          },
+          {
+            "ctrl": "mouse4",
+            "label": "Back (M4)",
+            "role": "mouse_4"
+          }
+        ]
+      }
+    ],
+    "innerGroups": [
+      {
+        "id": "primary",
+        "title": "Primary Clicks (Native SC)",
+        "layout": "row2",
+        "controls": [
+          {
+            "ctrl": "mouse1",
+            "label": "Left Click (M1)",
+            "role": "mouse_1"
+          },
+          {
+            "ctrl": "mouse2",
+            "label": "Right Click (M2)",
+            "role": "mouse_2"
+          }
+        ]
+      },
+      {
+        "id": "wheel",
+        "title": "Scroll Wheel (Native SC)",
+        "layout": "row3",
+        "controls": [
+          {
+            "ctrl": "mwheel_up",
+            "label": "Scroll Up",
+            "role": "mouse_wheel_up"
+          },
+          {
+            "ctrl": "mouse3",
+            "label": "Wheel Click (M3)",
+            "role": "mouse_3"
+          },
+          {
+            "ctrl": "mwheel_down",
+            "label": "Scroll Down",
+            "role": "mouse_wheel_down"
+          }
+        ]
+      }
+    ]
+  }
+}

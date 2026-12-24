@@ -1,0 +1,1286 @@
+import { create } from 'zustand';
+import devicesJson from '../data/devices.json';
+import catalogJson from '../data/catalog-sc-5.0.json';
+import startersJson from '../data/starters.json';
+import type {
+  ActivationMode,
+  Binding,
+  BindingConflict,
+  CardLayout,
+  CatalogAction,
+  ChangeLogEntry,
+  DeviceTemplate,
+  GameChannel,
+  LayoutMode,
+  ManagedXmlProfile,
+  RigPreset,
+  RigSlot,
+  SavedLayoutPreset,
+  StarterProfile,
+} from '../types/cockpit';
+import { translateSlotBindings } from '../core/roleTranslator';
+import { computePhysicalDeskLayout, resolveGridCollisions, swapVisualCards } from '../core/layoutEngine';
+import {
+  UNBIND_CTRL,
+  detectBindingConflicts,
+  parseScXml,
+  patchScXml,
+  swapJoystickInstances,
+} from '../core/scXml';
+import { decodeShareProfile, extractShareCodeFromHash } from '../core/shareCodec';
+import {
+  activeFsAdapter,
+  autoConnectLocalBridge,
+  triggerFileDownload,
+  type DiscoveredInstall,
+  type FsAdapterMode,
+  type OpenFolderTarget,
+  type ScannedGameXml,
+} from '../core/fsAdapter';
+
+const DEVICES = devicesJson as unknown as Record<string, DeviceTemplate>;
+const CATALOG = catalogJson as unknown as CatalogAction[];
+const RIG_PRESETS = startersJson.rigPresets as unknown as Record<string, RigPreset>;
+const STARTER_PROFILES = startersJson.profiles as unknown as Record<string, StarterProfile>;
+const DEFAULT_KBM = startersJson.defaultKbmBindings as unknown as Binding[];
+
+const LS_KEY = 'sc_cockpit_studio_v1_prefs';
+
+// O(1) WeakMap cache so every ControlNode / Card / Drawer shares conflict computation per bindings array
+const conflictCache = new WeakMap<Binding[], BindingConflict[]>();
+export function getCachedConflicts(bindings: Binding[]): BindingConflict[] {
+  let cached = conflictCache.get(bindings);
+  if (!cached) {
+    cached = detectBindingConflicts(bindings);
+    conflictCache.set(bindings, cached);
+  }
+  return cached;
+}
+
+interface HistorySnapshot {
+  desc: string;
+  bindings: Binding[];
+  rigSlots: RigSlot[];
+  layoutMode: LayoutMode;
+  cardLayouts: Record<string, CardLayout>;
+}
+
+interface OriginalSnapshot {
+  profileId: string;
+  bindings: Binding[];
+  rigSlots: RigSlot[];
+}
+
+function mergeWithDefaultKbm(bindings: Binding[]): Binding[] {
+  const existingKeys = new Set(
+    bindings.filter((b) => b.js === 'kb1' || b.js === 'mouse1').map((b) => `${b.js}_${b.rawCtrl || b.ctrl}`)
+  );
+  const out = bindings.map((b) => ({ ...b }));
+  for (const d of DEFAULT_KBM) {
+    const k = `${d.js}_${d.rawCtrl || d.ctrl}`;
+    if (!existingKeys.has(k)) out.push({ ...d, isDefault: true });
+  }
+  return out;
+}
+
+function buildStarterManagedList(): ManagedXmlProfile[] {
+  return Object.values(STARTER_PROFILES).map((sp) => {
+    const rig = RIG_PRESETS[sp.rigPresetId] || RIG_PRESETS.dual_vkb_evo;
+    const slots = rig.slots.map((s) => ({ ...s }));
+    if (!slots.some((s) => s.js === 'kb1')) slots.push({ js: 'kb1', templateId: 'logitech_g915x' });
+    if (!slots.some((s) => s.js === 'mouse1')) slots.push({ js: 'mouse1', templateId: 'logitech_g502x' });
+    return {
+      id: sp.id,
+      label: sp.label,
+      fileName: `layout_${sp.id}_exported.xml`,
+      relPath: `Starter/${sp.id}`,
+      sourceType: 'starter' as const,
+      rigSlots: slots,
+      bindings: mergeWithDefaultKbm(sp.bindings),
+    };
+  });
+}
+
+function loadOnboardingSeen(): boolean {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return false;
+    return Boolean(JSON.parse(raw).onboardingSeen);
+  } catch {
+    return false;
+  }
+}
+
+function persistPrefs(patch: Record<string, unknown>): void {
+  try {
+    const cur = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+    localStorage.setItem(LS_KEY, JSON.stringify({ ...cur, ...patch }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function ingestScannedXmlFiles(files: ScannedGameXml[], ch: GameChannel): ManagedXmlProfile[] {
+  const parsedProfiles: ManagedXmlProfile[] = [];
+  for (const f of files) {
+    try {
+      const parsed = parseScXml(f.xmlText, DEVICES, CATALOG, DEFAULT_KBM, true);
+      const isActive = f.sourceType === 'active_game';
+      parsedProfiles.push({
+        id: `fs_${ch}_${f.fileName}`,
+        label: isActive ? `Active ${ch} (actionmaps.xml)` : parsed.label || f.fileName.replace(/\.xml$/i, ''),
+        fileName: f.fileName,
+        relPath: f.relPath,
+        sourceType: f.sourceType,
+        channel: ch,
+        locked: isActive,
+        rawXml: f.xmlText,
+        rigSlots: parsed.rigSlots,
+        bindings: parsed.bindings,
+        dirty: false,
+      });
+    } catch {
+      // skip unreadable XML
+    }
+  }
+  return parsedProfiles;
+}
+
+export interface SharedBannerInfo {
+  label: string;
+  deviceCount: number;
+  bindCount: number;
+}
+
+export interface CockpitState {
+  // Static clean catalog & hardware definitions
+  devices: Record<string, DeviceTemplate>;
+  catalog: CatalogAction[];
+  rigPresets: Record<string, RigPreset>;
+  defaultKbm: Binding[];
+
+  // Managed XML profiles (starters + imported + shared + live folder scans)
+  managedProfiles: ManagedXmlProfile[];
+  activeProfileId: string;
+
+  // Working state
+  rigSlots: RigSlot[];
+  bindings: Binding[];
+  unmappedTray: Binding[];
+  originalSnapshot: OriginalSnapshot;
+
+  // Undo / Redo & Change Log
+  undoStack: HistorySnapshot[];
+  redoStack: HistorySnapshot[];
+  changeLog: ChangeLogEntry[];
+
+  // Connected SC Folder, Local Mode Bridge & Channel Switcher
+  fsMode: FsAdapterMode;
+  localBridgeAvailable: boolean;
+  connectedFolderName: string | null;
+  connectedFolderPath: string | null;
+  discoveredInstalls: DiscoveredInstall[];
+  availableChannels: GameChannel[];
+  activeChannel: GameChannel;
+
+  // Desk Layout & Focus Mode
+  layoutMode: LayoutMode;
+  cardLayouts: Record<string, CardLayout>;
+  savedLayouts: SavedLayoutPreset[];
+  focusedJs: string | null;
+
+  // Selection, Filters & UI Chrome
+  selectedKey: string | null;
+  swapSourceKey: string | null;
+  editorOpen: boolean;
+  editorDocked: boolean;
+  setupDrawerTab: 'xmls' | 'rig' | 'log' | null;
+  wizardOpen: boolean;
+  exportModalOpen: boolean;
+  shareModalOpen: boolean;
+  deviceOrderModalOpen: boolean;
+  printModalOpen: boolean;
+  aboutModalOpen: boolean;
+  showOnboarding: boolean;
+  sharedBannerInfo: SharedBannerInfo | null;
+
+  searchQuery: string;
+  categoryFilter: string;
+  showConflictsOnly: boolean;
+  kbModifierFilter: string;
+  kbModeFilter: string;
+  labelDensity: 'compact' | 'full';
+  toast: { id: number; text: string; tone?: 'info' | 'success' | 'warn' } | null;
+
+  // Startup & Share
+  initAppStartup: () => Promise<void>;
+  importShareCode: (codeOrUrl: string) => boolean;
+  dismissSharedBanner: () => void;
+
+  // Actions
+  showToast: (text: string, tone?: 'info' | 'success' | 'warn') => void;
+  dismissOnboarding: (starterId?: string) => void;
+  reopenOnboarding: () => void;
+
+  selectProfile: (profileId: string) => void;
+  importXmlText: (fileName: string, xmlText: string, sourceType?: 'imported' | 'active_game' | 'mapping_export') => void;
+  duplicateProfile: (profileId: string) => void;
+  renameProfile: (profileId: string, newLabel: string) => void;
+  deleteProfile: (profileId: string) => void;
+
+  connectGameFolder: (rootPath?: string) => Promise<void>;
+  selectInstallRoot: (rootPath: string) => Promise<void>;
+  switchChannel: (channel: GameChannel) => Promise<void>;
+  openGameFolder: (subfolder?: OpenFolderTarget) => Promise<void>;
+  quickSaveToLive: () => Promise<void>;
+  saveToConnectedFolder: (target: 'active_game' | 'mapping_export', profileName: string, includeKbm: boolean) => Promise<void>;
+  downloadExportXml: (target: 'active_game' | 'mapping_export', profileName: string, includeKbm: boolean) => void;
+
+  selectControl: (js: string, ctrl: string, openEditor?: boolean) => void;
+  deselectControl: () => void;
+  openEditorForControl: (js: string, ctrl: string) => void;
+  closeEditor: () => void;
+  toggleEditorDocked: () => void;
+  startSwapControl: (js: string, ctrl: string) => void;
+  cancelSwap: () => void;
+
+  assignActionToControl: (
+    js: string,
+    ctrl: string,
+    action: CatalogAction,
+    modifierPrefix?: string,
+    activationMode?: ActivationMode
+  ) => void;
+  updateBindingActivation: (
+    js: string,
+    ctrl: string,
+    actionMap: string,
+    action: string,
+    activationMode: ActivationMode
+  ) => void;
+  addExplicitUnbind: (js: string, action: CatalogAction) => void;
+  convertBindingToUnbind: (js: string, ctrl: string, actionMap: string, action: string) => void;
+  removeBindingFromControl: (js: string, ctrl: string, actionMap: string, action: string) => void;
+  clearControl: (js: string, ctrl: string) => void;
+  assignUnmappedToControl: (unmappedIndex: number, js: string, ctrl: string) => void;
+
+  switchRigPreset: (rigPresetId: string) => void;
+  swapSlotTemplate: (slotIndex: number, newTemplateId: string) => void;
+  changeSlotJs: (slotIndex: number, newJs: string) => void;
+  swapJoystickSlots: (jsA: string, jsB: string) => void;
+  addRigSlot: (templateId: string) => void;
+  removeRigSlot: (slotIndex: number) => void;
+
+  setLayoutMode: (mode: LayoutMode) => void;
+  setCardLayoutOption: (js: string, patch: Partial<CardLayout>) => void;
+  swapCardsVisually: (jsA: string, jsB: string) => void;
+  applyWizardLayouts: (layouts: Record<string, CardLayout>) => void;
+  saveNamedLayout: (name: string) => void;
+  applySavedLayout: (id: string) => void;
+  toggleFocusJs: (js: string) => void;
+
+  undo: () => void;
+  redo: () => void;
+  revertToOriginal: () => void;
+  exportChangeLog: (format: 'log' | 'json') => void;
+
+  setSetupDrawerTab: (tab: 'xmls' | 'rig' | 'log' | null) => void;
+  setWizardOpen: (open: boolean) => void;
+  setExportModalOpen: (open: boolean) => void;
+  setShareModalOpen: (open: boolean) => void;
+  setDeviceOrderModalOpen: (open: boolean) => void;
+  setPrintModalOpen: (open: boolean) => void;
+  setAboutModalOpen: (open: boolean) => void;
+  setSearchQuery: (q: string) => void;
+  setCategoryFilter: (cat: string) => void;
+  setShowConflictsOnly: (only: boolean) => void;
+  setKbModifierFilter: (mod: string) => void;
+  setKbModeFilter: (mode: string) => void;
+  toggleLabelDensity: () => void;
+}
+
+const initialProfiles = buildStarterManagedList();
+const defaultProfile = initialProfiles.find((p) => p.id === startersJson.defaultProfileId) || initialProfiles[0];
+let startupRan = false;
+
+export const useCockpitStore = create<CockpitState>((set, get) => {
+  const pushHistory = (desc: string, type: ChangeLogEntry['type'], detail?: string) => {
+    const s = get();
+    const snap: HistorySnapshot = {
+      desc,
+      bindings: structuredClone(s.bindings),
+      rigSlots: structuredClone(s.rigSlots),
+      layoutMode: s.layoutMode,
+      cardLayouts: structuredClone(s.cardLayouts),
+    };
+    const entry: ChangeLogEntry = {
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      ts: new Date().toLocaleTimeString(),
+      type,
+      summary: desc,
+      detail,
+    };
+    set({
+      undoStack: [...s.undoStack.slice(-39), snap],
+      redoStack: [],
+      changeLog: [entry, ...s.changeLog.slice(0, 199)],
+      managedProfiles: s.managedProfiles.map((p) =>
+        p.id === s.activeProfileId ? { ...p, dirty: true } : p
+      ),
+    });
+  };
+
+  const syncActiveProfileCache = () => {
+    const s = get();
+    set({
+      managedProfiles: s.managedProfiles.map((p) =>
+        p.id === s.activeProfileId
+          ? { ...p, rigSlots: structuredClone(s.rigSlots), bindings: structuredClone(s.bindings) }
+          : p
+      ),
+    });
+  };
+
+  return {
+    devices: DEVICES,
+    catalog: CATALOG,
+    rigPresets: RIG_PRESETS,
+    defaultKbm: DEFAULT_KBM,
+
+    managedProfiles: initialProfiles,
+    activeProfileId: defaultProfile.id,
+    rigSlots: structuredClone(defaultProfile.rigSlots),
+    bindings: structuredClone(defaultProfile.bindings),
+    unmappedTray: [],
+    originalSnapshot: {
+      profileId: defaultProfile.id,
+      bindings: structuredClone(defaultProfile.bindings),
+      rigSlots: structuredClone(defaultProfile.rigSlots),
+    },
+
+    undoStack: [],
+    redoStack: [],
+    changeLog: [
+      {
+        id: 'init',
+        ts: new Date().toLocaleTimeString(),
+        type: 'xml',
+        summary: `Loaded clean starter: ${defaultProfile.label}`,
+      },
+    ],
+
+    fsMode: activeFsAdapter.mode,
+    localBridgeAvailable: activeFsAdapter.isLocalBridgeActive(),
+    connectedFolderName: null,
+    connectedFolderPath: null,
+    discoveredInstalls: [],
+    availableChannels: ['LIVE'],
+    activeChannel: 'LIVE',
+
+    layoutMode: 'physical',
+    cardLayouts: computePhysicalDeskLayout(defaultProfile.rigSlots, DEVICES),
+    savedLayouts: [],
+    focusedJs: null,
+
+    selectedKey: null,
+    swapSourceKey: null,
+    editorOpen: false,
+    editorDocked: typeof window !== 'undefined' ? window.innerWidth >= 2200 : false,
+    setupDrawerTab: null,
+    wizardOpen: false,
+    exportModalOpen: false,
+    shareModalOpen: false,
+    deviceOrderModalOpen: false,
+    printModalOpen: false,
+    aboutModalOpen: false,
+    showOnboarding: !loadOnboardingSeen(),
+    sharedBannerInfo: null,
+
+    searchQuery: '',
+    categoryFilter: 'All',
+    showConflictsOnly: false,
+    kbModifierFilter: 'all',
+    kbModeFilter: 'all',
+    labelDensity: 'compact',
+    toast: null,
+
+    initAppStartup: async () => {
+      if (startupRan) return;
+      startupRan = true;
+
+      // 1. Auto-load #share=... if present in URL hash
+      let loadedFromShare = false;
+      if (typeof window !== 'undefined' && window.location.hash) {
+        const shareCode = extractShareCodeFromHash(window.location.hash);
+        if (shareCode) {
+          loadedFromShare = get().importShareCode(shareCode);
+          if (loadedFromShare) {
+            set({ showOnboarding: false });
+          }
+        }
+      }
+
+      // 2. Silently probe Local Companion Bridge when running locally (Start_Cockpit_Studio.bat)
+      try {
+        const { status, connected } = await autoConnectLocalBridge();
+        if (status.available) {
+          set({
+            localBridgeAvailable: true,
+            fsMode: activeFsAdapter.mode,
+            discoveredInstalls: status.installs || [],
+          });
+        }
+        if (connected) {
+          const scanned = ingestScannedXmlFiles(connected.files, connected.activeChannel);
+          set((s) => {
+            const keep = s.managedProfiles.filter((p) => !p.id.startsWith('fs_'));
+            return {
+              fsMode: connected.mode || activeFsAdapter.mode,
+              connectedFolderName: connected.folderName,
+              connectedFolderPath: connected.folderPath || status.activeRoot || null,
+              discoveredInstalls: connected.installs || status.installs || s.discoveredInstalls,
+              availableChannels: connected.channels,
+              activeChannel: connected.activeChannel,
+              managedProfiles: [...scanned, ...keep],
+              showOnboarding: false,
+            };
+          });
+          if (!loadedFromShare && scanned.length > 0) {
+            get().selectProfile(scanned[0].id);
+          }
+          get().showToast(
+            `⚡ Local Mode Connected: ${connected.folderName} (${connected.activeChannel} • ${scanned.length} XMLs)`,
+            'success'
+          );
+        }
+      } catch {
+        // Stay cleanly in Web Mode
+      }
+    },
+
+    importShareCode: (codeOrUrl) => {
+      try {
+        const extracted = extractShareCodeFromHash(codeOrUrl) || codeOrUrl.trim();
+        const payload = decodeShareProfile(extracted, CATALOG, DEFAULT_KBM);
+        const id = `shared_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const safe = (payload.label || 'Shared_Build').replace(/[^A-Za-z0-9._-]+/g, '_');
+        const customCount = payload.bindings.filter((b) => !b.isDefault).length;
+        const newProf: ManagedXmlProfile = {
+          id,
+          label: payload.label || 'Shared SC 5.0 Build',
+          fileName: `layout_${safe}_exported.xml`,
+          relPath: `Shared/${payload.label || 'Build'}`,
+          sourceType: 'shared',
+          rigSlots: payload.rigSlots,
+          bindings: payload.bindings,
+          dirty: false,
+        };
+        set((s) => ({
+          managedProfiles: [newProf, ...s.managedProfiles],
+          sharedBannerInfo: {
+            label: newProf.label,
+            deviceCount: payload.rigSlots.length,
+            bindCount: customCount,
+          },
+        }));
+        get().selectProfile(id);
+        get().showToast(
+          `🔗 Loaded shared build "${newProf.label}" (${payload.rigSlots.length} devices, ${customCount} custom binds)`,
+          'success'
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    dismissSharedBanner: () => {
+      set({ sharedBannerInfo: null });
+      if (typeof window !== 'undefined' && window.location.hash.includes('share=')) {
+        try {
+          window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        } catch {
+          // ignore
+        }
+      }
+    },
+
+    showToast: (text, tone = 'info') => {
+      const id = Date.now() + Math.random();
+      set({ toast: { id, text, tone } });
+      setTimeout(() => {
+        if (get().toast?.id === id) set({ toast: null });
+      }, 4400);
+    },
+
+    dismissOnboarding: (starterId) => {
+      persistPrefs({ onboardingSeen: true });
+      set({ showOnboarding: false });
+      if (starterId && starterId !== get().activeProfileId) {
+        get().selectProfile(starterId);
+      }
+    },
+
+    reopenOnboarding: () => set({ showOnboarding: true }),
+
+    selectProfile: (profileId) => {
+      syncActiveProfileCache();
+      const s = get();
+      const target = s.managedProfiles.find((p) => p.id === profileId);
+      if (!target) return;
+      const nextSlots = structuredClone(target.rigSlots);
+      const nextBinds = structuredClone(target.bindings);
+      set({
+        activeProfileId: target.id,
+        rigSlots: nextSlots,
+        bindings: nextBinds,
+        unmappedTray: [],
+        originalSnapshot: {
+          profileId: target.id,
+          bindings: structuredClone(nextBinds),
+          rigSlots: structuredClone(nextSlots),
+        },
+        undoStack: [],
+        redoStack: [],
+        selectedKey: null,
+        editorOpen: false,
+        focusedJs: null,
+        showConflictsOnly: false,
+        cardLayouts: computePhysicalDeskLayout(nextSlots, DEVICES),
+        layoutMode: 'physical',
+      });
+      get().showToast(`Switched profile to "${target.label}"`, 'success');
+    },
+
+    importXmlText: (fileName, xmlText, sourceType = 'imported') => {
+      const parsed = parseScXml(xmlText, DEVICES, CATALOG, DEFAULT_KBM, true);
+      const id = `xml_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const isActive = sourceType === 'active_game' || fileName.toLowerCase() === 'actionmaps.xml';
+      const newProf: ManagedXmlProfile = {
+        id,
+        label: isActive ? 'Active LIVE (actionmaps.xml)' : parsed.label || fileName.replace(/\.xml$/i, ''),
+        fileName,
+        relPath: isActive ? 'Profiles/default/actionmaps.xml' : `Controls/Mappings/${fileName}`,
+        sourceType: isActive ? 'active_game' : sourceType,
+        locked: isActive,
+        rawXml: xmlText,
+        rigSlots: parsed.rigSlots,
+        bindings: parsed.bindings,
+        dirty: false,
+      };
+      set((s) => ({ managedProfiles: [newProf, ...s.managedProfiles], showOnboarding: false }));
+      get().selectProfile(id);
+      get().showToast(
+        `Imported ${fileName} (${parsed.bindings.filter((b) => !b.isDefault).length} custom binds, curves preserved)`,
+        'success'
+      );
+    },
+
+    duplicateProfile: (profileId) => {
+      syncActiveProfileCache();
+      const src = get().managedProfiles.find((p) => p.id === profileId);
+      if (!src) return;
+      const copyId = `copy_${Date.now()}`;
+      const baseName = src.label.replace(/\s*\(Copy\)$/i, '') + ' (Copy)';
+      const safe = baseName.replace(/[^A-Za-z0-9._-]+/g, '_');
+      const copy: ManagedXmlProfile = {
+        ...structuredClone(src),
+        id: copyId,
+        label: baseName,
+        fileName: `layout_${safe}_exported.xml`,
+        relPath: `Controls/Mappings/layout_${safe}_exported.xml`,
+        sourceType: 'mapping_export',
+        locked: false,
+        dirty: true,
+      };
+      set((s) => ({ managedProfiles: [copy, ...s.managedProfiles] }));
+      get().selectProfile(copyId);
+      get().showToast(`Duplicated as "${baseName}"`, 'success');
+    },
+
+    renameProfile: (profileId, newLabel) => {
+      const target = get().managedProfiles.find((p) => p.id === profileId);
+      if (!target || target.locked || target.sourceType === 'active_game') {
+        get().showToast('Active game actionmaps.xml cannot be renamed (must stay profileName="default").', 'warn');
+        return;
+      }
+      const trimmed = newLabel.trim();
+      if (!trimmed) return;
+      const safe = trimmed.replace(/[^A-Za-z0-9._-]+/g, '_');
+      set((s) => ({
+        managedProfiles: s.managedProfiles.map((p) =>
+          p.id === profileId
+            ? {
+                ...p,
+                label: trimmed,
+                fileName: `layout_${safe}_exported.xml`,
+                relPath: `Controls/Mappings/layout_${safe}_exported.xml`,
+                dirty: true,
+              }
+            : p
+        ),
+      }));
+      get().showToast(`Renamed profile to "${trimmed}"`, 'success');
+    },
+
+    deleteProfile: (profileId) => {
+      const s = get();
+      const target = s.managedProfiles.find((p) => p.id === profileId);
+      if (!target) return;
+      if (target.locked || target.sourceType === 'active_game') {
+        get().showToast('Active game actionmaps.xml is protected and cannot be deleted.', 'warn');
+        return;
+      }
+      if (s.managedProfiles.length <= 1) return;
+      const remaining = s.managedProfiles.filter((p) => p.id !== profileId);
+      set({ managedProfiles: remaining });
+      if (s.activeProfileId === profileId) {
+        get().selectProfile(remaining[0].id);
+      }
+      get().showToast(`Removed "${target.label}" from workspace`, 'info');
+    },
+
+    connectGameFolder: async (rootPath) => {
+      try {
+        const res = await activeFsAdapter.connectGameFolder(rootPath);
+        const scanned = ingestScannedXmlFiles(res.files, res.activeChannel);
+        set((s) => {
+          const startersAndImports = s.managedProfiles.filter((p) => !p.id.startsWith('fs_'));
+          return {
+            fsMode: res.mode || activeFsAdapter.mode,
+            localBridgeAvailable: activeFsAdapter.isLocalBridgeActive(),
+            connectedFolderName: res.folderName,
+            connectedFolderPath: res.folderPath || s.connectedFolderPath,
+            discoveredInstalls: res.installs || s.discoveredInstalls,
+            availableChannels: res.channels,
+            activeChannel: res.activeChannel,
+            managedProfiles: [...scanned, ...startersAndImports],
+          };
+        });
+        if (scanned.length > 0) {
+          get().selectProfile(scanned[0].id);
+        }
+        get().showToast(`Connected "${res.folderName}" (${res.activeChannel}: ${scanned.length} XML files found)`, 'success');
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Folder connection cancelled.', 'warn');
+      }
+    },
+
+    selectInstallRoot: async (rootPath) => {
+      try {
+        const res = await activeFsAdapter.selectInstallRoot(rootPath);
+        const scanned = ingestScannedXmlFiles(res.files, res.activeChannel);
+        set((s) => {
+          const keep = s.managedProfiles.filter((p) => !p.id.startsWith('fs_'));
+          return {
+            fsMode: res.mode || activeFsAdapter.mode,
+            connectedFolderName: res.folderName,
+            connectedFolderPath: res.folderPath || rootPath,
+            discoveredInstalls: res.installs || s.discoveredInstalls,
+            availableChannels: res.channels,
+            activeChannel: res.activeChannel,
+            managedProfiles: [...scanned, ...keep],
+          };
+        });
+        if (scanned.length > 0) get().selectProfile(scanned[0].id);
+        get().showToast(`Switched SC install to "${res.folderName}" (${res.activeChannel})`, 'success');
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Could not switch SC install folder.', 'warn');
+      }
+    },
+
+    switchChannel: async (channel) => {
+      try {
+        const files = await activeFsAdapter.scanChannel(channel);
+        const scanned = ingestScannedXmlFiles(files, channel);
+        set((s) => {
+          const keep = s.managedProfiles.filter((p) => !p.id.startsWith('fs_'));
+          return {
+            activeChannel: channel,
+            managedProfiles: [...scanned, ...keep],
+          };
+        });
+        if (scanned.length > 0) get().selectProfile(scanned[0].id);
+        get().showToast(`Switched channel to ${channel} (${scanned.length} XML files)`, 'success');
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Could not scan channel.', 'warn');
+      }
+    },
+
+    openGameFolder: async (subfolder = 'mappings') => {
+      try {
+        const opened = await activeFsAdapter.openFolder(get().activeChannel, subfolder);
+        if (opened) {
+          get().showToast(`📂 Opened ${opened}`, 'info');
+        } else {
+          get().showToast('Opening folders in Explorer requires Local Mode (Start_Cockpit_Studio.bat).', 'warn');
+        }
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Could not open folder.', 'warn');
+      }
+    },
+
+    quickSaveToLive: async () => {
+      const s = get();
+      if (!s.connectedFolderName) {
+        get().setExportModalOpen(true);
+        return;
+      }
+      try {
+        await get().saveToConnectedFolder('active_game', 'default', true);
+      } catch (err) {
+        get().showToast(err instanceof Error ? err.message : 'Could not save to connected folder.', 'warn');
+      }
+    },
+
+    saveToConnectedFolder: async (target, profileName, includeKbm) => {
+      const s = get();
+      const activeProf = s.managedProfiles.find((p) => p.id === s.activeProfileId);
+      const xml = patchScXml(s.bindings, s.rigSlots, DEVICES, {
+        target,
+        profileName,
+        includeKbmCustom: includeKbm,
+        originalRawXml: activeProf?.rawXml,
+      });
+
+      if (target === 'active_game') {
+        const { backupFileName } = await activeFsAdapter.writeActiveActionMaps(s.activeChannel, xml);
+        set((st) => ({
+          managedProfiles: st.managedProfiles.map((p) =>
+            p.id === st.activeProfileId ? { ...p, rawXml: xml, dirty: false, lastSaved: new Date().toLocaleTimeString() } : p
+          ),
+        }));
+        get().showToast(
+          backupFileName
+            ? `✅ Saved ${s.activeChannel} actionmaps.xml (backup: ${backupFileName})`
+            : `✅ Saved ${s.activeChannel} actionmaps.xml`,
+          'success'
+        );
+      } else {
+        const safe = (profileName.trim() || 'CockpitStudio_Custom').replace(/[^A-Za-z0-9._-]+/g, '_');
+        const fileName = `layout_${safe}_exported.xml`;
+        await activeFsAdapter.writeMappingExport(s.activeChannel, fileName, xml);
+        set((st) => ({
+          managedProfiles: st.managedProfiles.map((p) =>
+            p.id === st.activeProfileId ? { ...p, rawXml: xml, dirty: false, lastSaved: new Date().toLocaleTimeString() } : p
+          ),
+        }));
+        get().showToast(`✅ Saved Controls/Mappings/${fileName} to ${s.activeChannel}`, 'success');
+      }
+    },
+
+    downloadExportXml: (target, profileName, includeKbm) => {
+      const s = get();
+      const activeProf = s.managedProfiles.find((p) => p.id === s.activeProfileId);
+      const xml = patchScXml(s.bindings, s.rigSlots, DEVICES, {
+        target,
+        profileName,
+        includeKbmCustom: includeKbm,
+        originalRawXml: activeProf?.rawXml,
+      });
+      const safe = (profileName.trim() || 'CockpitStudio_Custom').replace(/[^A-Za-z0-9._-]+/g, '_');
+      const fileName = target === 'active_game' ? 'actionmaps.xml' : `layout_${safe}_exported.xml`;
+      triggerFileDownload(fileName, xml, 'application/xml');
+      get().showToast(`Downloaded ${fileName} (DOM-patched, curves preserved)`, 'success');
+    },
+
+    selectControl: (js, ctrl, openEditor = false) => {
+      const s = get();
+      const key = `${js}_${ctrl}`;
+
+      // Complete pending swap if swap mode is active
+      if (s.swapSourceKey) {
+        if (s.swapSourceKey === key) {
+          set({ swapSourceKey: null });
+          return;
+        }
+        const idx = s.swapSourceKey.indexOf('_');
+        const srcJs = s.swapSourceKey.slice(0, idx);
+        const srcCtrl = s.swapSourceKey.slice(idx + 1);
+        pushHistory(`Swapped ${srcJs}_${srcCtrl} ↔ ${js}_${ctrl}`, 'swap');
+        const nextBinds = s.bindings.map((b) => {
+          if (b.js === srcJs && b.ctrl === srcCtrl) return { ...b, js, ctrl, rawCtrl: ctrl, isDefault: false };
+          if (b.js === js && b.ctrl === ctrl) return { ...b, js: srcJs, ctrl: srcCtrl, rawCtrl: srcCtrl, isDefault: false };
+          return b;
+        });
+        set({ bindings: nextBinds, swapSourceKey: null, selectedKey: key });
+        get().showToast(`Swapped ${srcJs}_${srcCtrl} ↔ ${js}_${ctrl}`, 'success');
+        return;
+      }
+
+      if (!openEditor && s.selectedKey === key && !s.editorOpen) {
+        set({ selectedKey: null });
+      } else {
+        set({ selectedKey: key, editorOpen: openEditor || s.editorOpen });
+      }
+    },
+
+    deselectControl: () => set({ selectedKey: null, swapSourceKey: null, editorOpen: false }),
+    openEditorForControl: (js, ctrl) => set({ selectedKey: `${js}_${ctrl}`, editorOpen: true }),
+    closeEditor: () => set({ editorOpen: false }),
+    toggleEditorDocked: () => set((s) => ({ editorDocked: !s.editorDocked })),
+    startSwapControl: (js, ctrl) => {
+      set({ swapSourceKey: `${js}_${ctrl}` });
+      get().showToast(`Swap mode: click any destination button to swap with ${js}_${ctrl}`, 'info');
+    },
+    cancelSwap: () => set({ swapSourceKey: null }),
+
+    assignActionToControl: (js, ctrl, action, modifierPrefix = '', activationMode) => {
+      const rawCtrl = modifierPrefix ? `${modifierPrefix}+${ctrl}` : ctrl;
+      const modTag = modifierPrefix ? `[${modifierPrefix.toUpperCase()}]+ ` : '';
+      const modeVal = activationMode && activationMode !== 'press' ? activationMode : undefined;
+      const modeDesc = modeVal === 'hold' ? ' (Hold)' : modeVal === 'double_tap' ? ' (Double Tap)' : '';
+      pushHistory(
+        `Bound "${modTag}${action.name}"${modeDesc} to ${js}_${rawCtrl}`,
+        'bind',
+        `${action.actionMap}.${action.action}`
+      );
+      const next: Binding = {
+        js,
+        ctrl: js === 'kb1' ? rawCtrl : ctrl,
+        rawCtrl,
+        actionMap: action.actionMap,
+        action: action.action,
+        name: `${modTag}${action.name}`,
+        category: action.category,
+        mode: action.mode,
+        note: action.desc || '',
+        isDefault: false,
+        ...(modeVal ? { activationMode: modeVal } : {}),
+        ...(modeVal === 'double_tap' ? { multiTap: 2 } : {}),
+      };
+      set((s) => ({
+        bindings: [
+          ...s.bindings.filter(
+            (b) =>
+              !(
+                b.js === js &&
+                ((b.rawCtrl || b.ctrl) === rawCtrl || b.unbind) &&
+                b.actionMap === action.actionMap &&
+                b.action === action.action
+              )
+          ),
+          next,
+        ],
+      }));
+      get().showToast(`Bound "${next.name}"${modeDesc} → ${js}_${rawCtrl}`, 'success');
+    },
+
+    updateBindingActivation: (js, ctrl, actionMap, action, activationMode) => {
+      const target = get().bindings.find(
+        (b) => b.js === js && (b.ctrl === ctrl || b.rawCtrl === ctrl) && b.actionMap === actionMap && b.action === action
+      );
+      if (!target) return;
+      const normalized = activationMode === 'press' ? undefined : activationMode;
+      const labelMap: Record<string, string> = {
+        press: 'Normal',
+        hold: 'Hold',
+        double_tap: 'Double Tap',
+      };
+      pushHistory(
+        `Set activation "${labelMap[activationMode] || activationMode}" on ${target.name} (${js}_${ctrl})`,
+        'bind'
+      );
+      set((s) => ({
+        bindings: s.bindings.map((b) => {
+          if (b !== target) return b;
+          const updated: Binding = { ...b, isDefault: false };
+          if (normalized) {
+            updated.activationMode = normalized;
+          } else {
+            delete updated.activationMode;
+          }
+          if (activationMode === 'double_tap') {
+            updated.multiTap = 2;
+          } else {
+            delete updated.multiTap;
+          }
+          return updated;
+        }),
+      }));
+      get().showToast(`Set ${target.name} → ${labelMap[activationMode] || activationMode}`, 'success');
+    },
+
+    addExplicitUnbind: (js, action) => {
+      pushHistory(
+        `Explicitly unbound "${action.name}" on ${js} (${js}_ )`,
+        'clear',
+        `${action.actionMap}.${action.action}`
+      );
+      const unbindEntry: Binding = {
+        js,
+        ctrl: UNBIND_CTRL,
+        rawCtrl: UNBIND_CTRL,
+        actionMap: action.actionMap,
+        action: action.action,
+        name: action.name,
+        category: action.category,
+        mode: action.mode,
+        note: action.desc || '',
+        isDefault: false,
+        unbind: true,
+      };
+      set((s) => ({
+        bindings: [
+          ...s.bindings.filter(
+            (b) => !(b.js === js && b.actionMap === action.actionMap && b.action === action.action)
+          ),
+          unbindEntry,
+        ],
+      }));
+      get().showToast(`⊘ Explicitly unbound "${action.name}" on ${js} (writes ${js}_  in XML)`, 'info');
+    },
+
+    convertBindingToUnbind: (js, ctrl, actionMap, action) => {
+      const target = get().bindings.find(
+        (b) => b.js === js && (b.ctrl === ctrl || b.rawCtrl === ctrl) && b.actionMap === actionMap && b.action === action
+      );
+      if (!target) return;
+      pushHistory(`Explicitly unbound "${target.name}" in SC (${js}_ )`, 'clear', `${actionMap}.${action}`);
+      const unbindEntry: Binding = {
+        ...target,
+        ctrl: UNBIND_CTRL,
+        rawCtrl: UNBIND_CTRL,
+        isDefault: false,
+        unbind: true,
+      };
+      delete unbindEntry.activationMode;
+      delete unbindEntry.multiTap;
+      set((s) => ({
+        bindings: [
+          ...s.bindings.filter((b) => !(b.js === js && b.actionMap === actionMap && b.action === action)),
+          unbindEntry,
+        ],
+      }));
+      get().showToast(`⊘ Marked "${target.name}" as explicit SC unbind (${js}_ )`, 'info');
+    },
+
+    removeBindingFromControl: (js, ctrl, actionMap, action) => {
+      const target = get().bindings.find(
+        (b) => b.js === js && (b.ctrl === ctrl || b.rawCtrl === ctrl) && b.actionMap === actionMap && b.action === action
+      );
+      if (!target) return;
+      pushHistory(`Removed "${target.name}" from ${js}_${ctrl}`, 'clear');
+      set((s) => ({
+        bindings: s.bindings.filter((b) => b !== target),
+      }));
+      get().showToast(`Removed "${target.name}" from ${js}_${ctrl}`, 'info');
+    },
+
+    clearControl: (js, ctrl) => {
+      const count = get().bindings.filter((b) => b.js === js && (b.ctrl === ctrl || b.rawCtrl === ctrl)).length;
+      if (count === 0) return;
+      pushHistory(`Cleared ${count} binding(s) on ${js}_${ctrl}`, 'clear');
+      set((s) => ({
+        bindings: s.bindings.filter((b) => !(b.js === js && (b.ctrl === ctrl || b.rawCtrl === ctrl))),
+      }));
+      get().showToast(`Cleared ${count} binding(s) on ${js}_${ctrl}`, 'info');
+    },
+
+    assignUnmappedToControl: (unmappedIndex, js, ctrl) => {
+      const s = get();
+      const item = s.unmappedTray[unmappedIndex];
+      if (!item) return;
+      pushHistory(`Placed unmapped "${item.name}" onto ${js}_${ctrl}`, 'bind');
+      set({
+        unmappedTray: s.unmappedTray.filter((_, i) => i !== unmappedIndex),
+        bindings: [...s.bindings, { ...item, js, ctrl, rawCtrl: ctrl, isDefault: false }],
+      });
+      get().showToast(`Placed "${item.name}" → ${js}_${ctrl}`, 'success');
+    },
+
+    switchRigPreset: (rigPresetId) => {
+      const preset = RIG_PRESETS[rigPresetId];
+      if (!preset) return;
+      const s = get();
+      pushHistory(`Switched Hardware Rig to ${preset.label}`, 'rig');
+      const nextSlots = preset.slots.map((sl) => ({ ...sl }));
+      if (!nextSlots.some((sl) => sl.js === 'kb1')) nextSlots.push({ js: 'kb1', templateId: 'logitech_g915x' });
+      if (!nextSlots.some((sl) => sl.js === 'mouse1')) nextSlots.push({ js: 'mouse1', templateId: 'logitech_g502x' });
+
+      // Attempt ergonomic translation for matching side sticks
+      let nextBinds = structuredClone(s.bindings);
+      const unmapped: Binding[] = [];
+      for (const newSl of nextSlots) {
+        const newTmpl = DEVICES[newSl.templateId];
+        if (!newTmpl || newTmpl.kind !== 'stick') continue;
+        const oldSl = s.rigSlots.find((o) => {
+          const ot = DEVICES[o.templateId];
+          return ot?.kind === 'stick' && ot.side === newTmpl.side;
+        });
+        if (oldSl) {
+          if (oldSl.js !== newSl.js) {
+            nextBinds = nextBinds.map((b) => (b.js === oldSl.js ? { ...b, js: newSl.js } : b));
+          }
+          const res = translateSlotBindings(nextBinds, newSl.js, DEVICES[oldSl.templateId], newTmpl);
+          nextBinds = res.bindings;
+          unmapped.push(...res.unmappedBindings);
+        }
+      }
+
+      set({
+        rigSlots: nextSlots,
+        bindings: nextBinds,
+        unmappedTray: unmapped,
+        layoutMode: 'physical',
+        cardLayouts: computePhysicalDeskLayout(nextSlots, DEVICES),
+        focusedJs: null,
+      });
+      get().showToast(
+        unmapped.length > 0
+          ? `Switched to ${preset.label} (${unmapped.length} extra binds moved to Unmapped Tray)`
+          : `Switched to ${preset.label}`,
+        'success'
+      );
+    },
+
+    swapSlotTemplate: (slotIndex, newTemplateId) => {
+      const s = get();
+      const slot = s.rigSlots[slotIndex];
+      if (!slot || slot.templateId === newTemplateId) return;
+      const oldTmpl = DEVICES[slot.templateId];
+      const newTmpl = DEVICES[newTemplateId];
+      pushHistory(`Translated ${slot.js}: ${oldTmpl?.shortName || slot.templateId} → ${newTmpl?.shortName || newTemplateId}`, 'rig');
+      const res = translateSlotBindings(s.bindings, slot.js, oldTmpl, newTmpl);
+      const nextSlots = s.rigSlots.map((sl, i) => (i === slotIndex ? { ...sl, templateId: newTemplateId } : sl));
+      set({
+        rigSlots: nextSlots,
+        bindings: res.bindings,
+        unmappedTray: [...s.unmappedTray, ...res.unmappedBindings],
+      });
+      get().showToast(
+        `Translated ${slot.js} → ${newTmpl?.shortName}: ${res.mappedCount} mapped, ${res.unmappedBindings.length} in tray`,
+        'success'
+      );
+    },
+
+    changeSlotJs: (slotIndex, newJs) => {
+      const s = get();
+      const slot = s.rigSlots[slotIndex];
+      if (!slot || slot.js === newJs) return;
+      pushHistory(`Reassigned slot ${slot.js} → ${newJs}`, 'rig');
+      const oldJs = slot.js;
+      set({
+        rigSlots: s.rigSlots.map((sl, i) => (i === slotIndex ? { ...sl, js: newJs } : sl)),
+        bindings: s.bindings.map((b) => (b.js === oldJs ? { ...b, js: newJs } : b)),
+      });
+    },
+
+    swapJoystickSlots: (jsA, jsB) => {
+      const s = get();
+      if (!jsA || !jsB || jsA === jsB) return;
+      const activeProf = s.managedProfiles.find((p) => p.id === s.activeProfileId);
+      const result = swapJoystickInstances(s.rigSlots, s.bindings, jsA, jsB, activeProf?.rawXml);
+      pushHistory(`Swapped USB Joystick Slots ${jsA} ↔ ${jsB}`, 'rig', result.consoleCommand);
+      set((st) => ({
+        rigSlots: result.rigSlots,
+        bindings: result.bindings,
+        cardLayouts: computePhysicalDeskLayout(result.rigSlots, DEVICES),
+        managedProfiles: result.rawXml
+          ? st.managedProfiles.map((p) =>
+              p.id === st.activeProfileId ? { ...p, rawXml: result.rawXml } : p
+            )
+          : st.managedProfiles,
+      }));
+      get().showToast(`⇄ Swapped ${jsA} ↔ ${jsB} (SC console: ${result.consoleCommand})`, 'success');
+    },
+
+    addRigSlot: (templateId) => {
+      const s = get();
+      const tmpl = DEVICES[templateId];
+      if (!tmpl) return;
+      let js = 'js1';
+      if (tmpl.kind === 'keyboard') js = 'kb1';
+      else if (tmpl.kind === 'mouse') js = 'mouse1';
+      else {
+        for (let n = 1; n <= 8; n++) {
+          if (!s.rigSlots.some((sl) => sl.js === `js${n}`)) {
+            js = `js${n}`;
+            break;
+          }
+        }
+      }
+      if (s.rigSlots.some((sl) => sl.js === js)) {
+        get().showToast(`Slot ${js} is already present in your rig.`, 'warn');
+        return;
+      }
+      pushHistory(`Added ${tmpl.shortName} on ${js}`, 'rig');
+      const nextSlots = [...s.rigSlots, { js, templateId }];
+      set({
+        rigSlots: nextSlots,
+        cardLayouts: computePhysicalDeskLayout(nextSlots, DEVICES),
+      });
+    },
+
+    removeRigSlot: (slotIndex) => {
+      const s = get();
+      const slot = s.rigSlots[slotIndex];
+      if (!slot) return;
+      pushHistory(`Removed ${slot.js} (${DEVICES[slot.templateId]?.shortName || slot.templateId})`, 'rig');
+      const nextSlots = s.rigSlots.filter((_, i) => i !== slotIndex);
+      set({
+        rigSlots: nextSlots,
+        focusedJs: s.focusedJs === slot.js ? null : s.focusedJs,
+      });
+    },
+
+    setLayoutMode: (mode) => {
+      const s = get();
+      const nextLayouts =
+        mode === 'physical' ? computePhysicalDeskLayout(s.rigSlots, DEVICES) : s.cardLayouts;
+      set({ layoutMode: mode, cardLayouts: nextLayouts, focusedJs: null });
+    },
+
+    setCardLayoutOption: (js, patch) => {
+      const s = get();
+      const base =
+        s.layoutMode === 'custom'
+          ? structuredClone(s.cardLayouts)
+          : computePhysicalDeskLayout(s.rigSlots, DEVICES);
+      base[js] = { ...(base[js] || { colStart: 1, colSpan: 4, rowStart: 1, rowSpan: 1 }), ...patch };
+      set({
+        layoutMode: 'custom',
+        cardLayouts: resolveGridCollisions(base, s.rigSlots, js),
+      });
+    },
+
+    swapCardsVisually: (jsA, jsB) => {
+      const s = get();
+      if (!jsA || !jsB || jsA === jsB) return;
+      const nameA = DEVICES[s.rigSlots.find((x) => x.js === jsA)?.templateId || '']?.shortName || jsA;
+      const nameB = DEVICES[s.rigSlots.find((x) => x.js === jsB)?.templateId || '']?.shortName || jsB;
+      pushHistory(`Swapped desk layout: ${nameA} ↔ ${nameB}`, 'layout');
+      const next = swapVisualCards(jsA, jsB, s.rigSlots, DEVICES, s.layoutMode, s.cardLayouts);
+      set({ layoutMode: next.layoutMode, cardLayouts: next.cardLayouts });
+      get().showToast(`Swapped ${nameA} ↔ ${nameB}`, 'info');
+    },
+
+    applyWizardLayouts: (layouts) => {
+      const s = get();
+      pushHistory('Applied Desk Layout Wizard arrangement', 'layout');
+      set({
+        layoutMode: 'custom',
+        cardLayouts: resolveGridCollisions(layouts, s.rigSlots),
+        wizardOpen: false,
+      });
+      get().showToast('Desk layout updated', 'success');
+    },
+
+    saveNamedLayout: (name) => {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const s = get();
+      const preset: SavedLayoutPreset = {
+        id: `lay_${Date.now()}`,
+        name: trimmed,
+        layoutMode: s.layoutMode,
+        cardLayouts: structuredClone(s.cardLayouts),
+      };
+      set({ savedLayouts: [...s.savedLayouts, preset] });
+      get().showToast(`Saved desk layout "${trimmed}"`, 'success');
+    },
+
+    applySavedLayout: (id) => {
+      const target = get().savedLayouts.find((l) => l.id === id);
+      if (!target) return;
+      set({
+        layoutMode: target.layoutMode,
+        cardLayouts: structuredClone(target.cardLayouts),
+        focusedJs: null,
+      });
+      get().showToast(`Loaded layout "${target.name}"`, 'success');
+    },
+
+    toggleFocusJs: (js) => {
+      set((s) => ({ focusedJs: s.focusedJs === js ? null : js }));
+    },
+
+    undo: () => {
+      const s = get();
+      if (s.undoStack.length === 0) return;
+      const prev = s.undoStack[s.undoStack.length - 1];
+      const curSnap: HistorySnapshot = {
+        desc: prev.desc,
+        bindings: structuredClone(s.bindings),
+        rigSlots: structuredClone(s.rigSlots),
+        layoutMode: s.layoutMode,
+        cardLayouts: structuredClone(s.cardLayouts),
+      };
+      set({
+        bindings: prev.bindings,
+        rigSlots: prev.rigSlots,
+        layoutMode: prev.layoutMode,
+        cardLayouts: prev.cardLayouts,
+        undoStack: s.undoStack.slice(0, -1),
+        redoStack: [...s.redoStack, curSnap],
+        changeLog: [
+          { id: `u_${Date.now()}`, ts: new Date().toLocaleTimeString(), type: 'undo', summary: `Undid: ${prev.desc}` },
+          ...s.changeLog,
+        ],
+      });
+      get().showToast(`↶ Undid: ${prev.desc}`, 'info');
+    },
+
+    redo: () => {
+      const s = get();
+      if (s.redoStack.length === 0) return;
+      const next = s.redoStack[s.redoStack.length - 1];
+      const curSnap: HistorySnapshot = {
+        desc: next.desc,
+        bindings: structuredClone(s.bindings),
+        rigSlots: structuredClone(s.rigSlots),
+        layoutMode: s.layoutMode,
+        cardLayouts: structuredClone(s.cardLayouts),
+      };
+      set({
+        bindings: next.bindings,
+        rigSlots: next.rigSlots,
+        layoutMode: next.layoutMode,
+        cardLayouts: next.cardLayouts,
+        redoStack: s.redoStack.slice(0, -1),
+        undoStack: [...s.undoStack, curSnap],
+        changeLog: [
+          { id: `r_${Date.now()}`, ts: new Date().toLocaleTimeString(), type: 'redo', summary: `Redid: ${next.desc}` },
+          ...s.changeLog,
+        ],
+      });
+      get().showToast(`↷ Redid: ${next.desc}`, 'info');
+    },
+
+    revertToOriginal: () => {
+      const s = get();
+      pushHistory('Reverted profile to original snapshot', 'revert');
+      set({
+        bindings: structuredClone(s.originalSnapshot.bindings),
+        rigSlots: structuredClone(s.originalSnapshot.rigSlots),
+        unmappedTray: [],
+      });
+      get().showToast('↺ Reverted to original loaded snapshot', 'success');
+    },
+
+    exportChangeLog: (format) => {
+      const log = get().changeLog;
+      if (format === 'json') {
+        triggerFileDownload('cockpit_studio_changelog.json', JSON.stringify(log, null, 2), 'application/json');
+      } else {
+        const lines = log.map((e) => `[${e.ts}] (${e.type.toUpperCase()}) ${e.summary}${e.detail ? ` — ${e.detail}` : ''}`);
+        triggerFileDownload('cockpit_studio_changelog.log', lines.join('\n') + '\n', 'text/plain');
+      }
+      get().showToast(`Exported Change Log (.${format})`, 'success');
+    },
+
+    setSetupDrawerTab: (tab) => set({ setupDrawerTab: tab }),
+    setWizardOpen: (open) => set({ wizardOpen: open }),
+    setExportModalOpen: (open) => set({ exportModalOpen: open }),
+    setShareModalOpen: (open) => set({ shareModalOpen: open }),
+    setDeviceOrderModalOpen: (open) => set({ deviceOrderModalOpen: open }),
+    setPrintModalOpen: (open) => set({ printModalOpen: open }),
+    setAboutModalOpen: (open) => set({ aboutModalOpen: open }),
+    setSearchQuery: (q) => set({ searchQuery: q }),
+    setCategoryFilter: (cat) => set({ categoryFilter: cat }),
+    setShowConflictsOnly: (only) => set({ showConflictsOnly: only }),
+    setKbModifierFilter: (mod) => set({ kbModifierFilter: mod }),
+    setKbModeFilter: (mode) => set({ kbModeFilter: mode }),
+    toggleLabelDensity: () => set((s) => ({ labelDensity: s.labelDensity === 'compact' ? 'full' : 'compact' })),
+  };
+});

@@ -1,0 +1,31 @@
+NOTICE — Star Citizen Cockpit Studio (SCCS)
+===========================================
+
+1. Source Code License
+----------------------
+The MIT License in the `LICENSE` file applies to the original source code,
+configuration schemas, and original vector/UI assets authored for
+Star Citizen Cockpit Studio (SCCS).
+
+2. Unofficial Star Citizen Fan Project ("Made by the Community")
+----------------------------------------------------------------
+This is an unofficial Star Citizen fan site / community tool ("Made by the
+Community") and is not affiliated with, endorsed by, or sponsored by the
+Cloud Imperium group of companies.
+
+Star Citizen®, Roberts Space Industries®, and Cloud Imperium® are registered
+trademarks of Cloud Imperium Rights LLC. All game content, action names, and
+related intellectual property remain the property of Cloud Imperium Rights LLC.
+
+3. Hardware Product Imagery & Third-Party Trademarks
+----------------------------------------------------
+Hardware product reference imagery located in `public/assets/*.png` and all
+brand, product, and model names referenced in this application — including but
+not limited to VIRPIL Controls, VKB (VKB-Sim), Thrustmaster, and Logitech —
+remain the trademarks and property of their respective owners.
+
+They are used strictly for non-commercial community reference to help flight-sim
+players map and visualize their own physical hardware. No endorsement or
+affiliation is implied. Rights holders who wish to have any imagery updated or
+removed may open an issue or contact the maintainers, and it will be removed
+promptly upon request.
