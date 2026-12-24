@@ -42,6 +42,10 @@ export const SetupDrawer: React.FC = () => {
     setDeviceOrderModalOpen,
     addRigSlot,
     removeRigSlot,
+    learnedControls,
+    exportDeviceMap,
+    importDeviceMapText,
+    resetLearnedControls,
     bindings,
     originalSnapshot,
     revertToOriginal,
@@ -56,6 +60,7 @@ export const SetupDrawer: React.FC = () => {
   const [presetName, setPresetName] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
   const bundleFileRef = useRef<HTMLInputElement>(null);
+  const deviceMapFileRef = useRef<HTMLInputElement>(null);
 
   // Live diff summary vs Original Snapshot
   const diffStats = useMemo(() => {
@@ -590,6 +595,86 @@ export const SetupDrawer: React.FC = () => {
                     Open Tool
                   </button>
                 </div>
+              </div>
+
+              {/* Shareable Learned Device Maps (.sccs-devicemap.json) */}
+              <div
+                style={{
+                  padding: 10,
+                  borderRadius: 10,
+                  background: 'rgba(14, 165, 233, 0.08)',
+                  border: '1px solid rgba(56, 189, 248, 0.3)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <div>
+                    <div style={{ fontWeight: 800, fontSize: 12.5, color: '#7dd3fc' }}>
+                      🎯 Shareable Learned Device Maps
+                    </div>
+                    <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>
+                      Share learned button maps (<code>.sccs-devicemap.json</code>) without any personal binds or paths.
+                    </div>
+                  </div>
+                  <button className="btn btn-sm" onClick={() => deviceMapFileRef.current?.click()}>
+                    ⬆ Import device map
+                  </button>
+                  <input
+                    ref={deviceMapFileRef}
+                    type="file"
+                    accept=".sccs-devicemap.json,.json"
+                    style={{ display: 'none' }}
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      importDeviceMapText(f.name, await f.text());
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+                {Object.entries(learnedControls).filter(([, m]) => Object.keys(m).length > 0).length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    {Object.entries(learnedControls)
+                      .filter(([, m]) => Object.keys(m).length > 0)
+                      .map(([tid, map]) => (
+                        <div
+                          key={tid}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 6,
+                            padding: '6px 8px',
+                            borderRadius: 8,
+                            background: 'rgba(15, 23, 42, 0.85)',
+                            border: '1px solid rgba(56, 189, 248, 0.2)',
+                            fontSize: 11.5,
+                          }}
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 700 }}>{devices[tid]?.shortName || tid}</div>
+                            <div style={{ fontSize: 10, color: 'var(--muted)' }}>
+                              {Object.keys(map).length} learned override(s)
+                            </div>
+                          </div>
+                          <div style={{ display: 'flex', gap: 4, flexShrink: 0 }}>
+                            <button className="btn btn-sm btn-primary" onClick={() => exportDeviceMap(tid)}>
+                              ⬇ Export device map
+                            </button>
+                            <button
+                              className="btn btn-sm btn-ghost"
+                              onClick={() => resetLearnedControls(tid)}
+                              title="Reset learned overrides for this device"
+                            >
+                              ↺
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
               </div>
 
               <div className="ctrl-group-title">Quick Hardware Presets (Auto-Translates Binds)</div>

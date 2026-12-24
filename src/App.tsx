@@ -94,6 +94,10 @@ export const App: React.FC = () => {
     cancelLearnControl,
     initAppStartup,
     importXmlText,
+    importDeviceMapText,
+    pendingDeviceMapImport,
+    confirmDeviceMapImport,
+    cancelDeviceMapImport,
     importShareCode,
     sharedBannerInfo,
     dismissSharedBanner,
@@ -159,14 +163,23 @@ export const App: React.FC = () => {
 
       const files = Array.from(e.dataTransfer?.files || []);
       const xmlFiles = files.filter((f) => f.name.toLowerCase().endsWith('.xml'));
-      if (xmlFiles.length === 0) {
-        showToast('Please drop a Star Citizen .xml keybind file (actionmaps.xml or layout_*_exported.xml).', 'warn');
+      const deviceMapFiles = files.filter((f) => f.name.toLowerCase().endsWith('.sccs-devicemap.json'));
+      if (xmlFiles.length === 0 && deviceMapFiles.length === 0) {
+        showToast('Please drop a Star Citizen .xml file or a .sccs-devicemap.json device map.', 'warn');
         return;
       }
       for (const file of xmlFiles) {
         try {
           const text = await file.text();
           importXmlText(file.name, text, 'imported');
+        } catch {
+          showToast(`Failed to read ${file.name}.`, 'warn');
+        }
+      }
+      for (const file of deviceMapFiles) {
+        try {
+          const text = await file.text();
+          importDeviceMapText(file.name, text);
         } catch {
           showToast(`Failed to read ${file.name}.`, 'warn');
         }
@@ -183,7 +196,7 @@ export const App: React.FC = () => {
       window.removeEventListener('dragleave', onDragLeave);
       window.removeEventListener('drop', onDrop);
     };
-  }, [importXmlText, showToast]);
+  }, [importXmlText, importDeviceMapText, showToast]);
 
   // Always block Mouse4/Mouse5 (Back/Forward) browser navigation inside the app
   useEffect(() => {
@@ -419,17 +432,66 @@ export const App: React.FC = () => {
       <AboutModal />
       <PrintView />
 
-      {/* Global Drag-and-Drop XML Overlay */}
+      {/* Merge / Replace Confirm Dialog for Imported Device Maps */}
+      {pendingDeviceMapImport && (
+        <div className="modal-backdrop" onClick={cancelDeviceMapImport}>
+          <div className="modal-card" style={{ width: 520 }} onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-hdr">
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 800 }}>🎯 Existing Learned Overrides Found</div>
+                <div style={{ fontSize: 11.5, color: 'var(--muted)' }}>
+                  {devices[pendingDeviceMapImport.templateId]?.name || pendingDeviceMapImport.templateId}
+                </div>
+              </div>
+              <button className="btn btn-sm btn-ghost" onClick={cancelDeviceMapImport}>
+                ✕
+              </button>
+            </div>
+            <div className="drawer-body" style={{ gap: 12 }}>
+              <div style={{ fontSize: 12, lineHeight: 1.5, color: '#cbd5e1' }}>
+                You already have learned button overrides for{' '}
+                <b>{devices[pendingDeviceMapImport.templateId]?.shortName || pendingDeviceMapImport.templateId}</b>.
+                The imported device map contains <b>{Object.keys(pendingDeviceMapImport.learned).length}</b> override(s).
+              </div>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  background: 'rgba(245, 158, 11, 0.1)',
+                  border: '1px solid rgba(245, 158, 11, 0.35)',
+                  fontSize: 11.5,
+                  color: '#fde68a',
+                }}
+              >
+                ℹ️ Existing bindings on this device will be migrated to the updated button numbers automatically, just like Learn mode.
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button className="btn" onClick={cancelDeviceMapImport}>
+                  Cancel
+                </button>
+                <button className="btn btn-amber" onClick={() => confirmDeviceMapImport('replace')}>
+                  Replace Existing
+                </button>
+                <button className="btn btn-primary" onClick={() => confirmDeviceMapImport('merge')}>
+                  Merge Overrides
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Drag-and-Drop XML / Device Map Overlay */}
       {fileDropActive && (
         <div className="global-drop-overlay">
           <div className="global-drop-card">
             <div className="global-drop-icon">📄</div>
             <div style={{ fontSize: 20, fontWeight: 900, color: '#e0f2fe' }}>
-              Drop Star Citizen XML to Import
+              Drop Star Citizen XML or Device Map
             </div>
-            <div style={{ fontSize: 13, color: 'var(--muted)', maxWidth: 380 }}>
-              Supports <code>actionmaps.xml</code> and <code>Controls/Mappings/layout_*_exported.xml</code>.
-              All curves, deadzones, inversions, and activation modes are preserved.
+            <div style={{ fontSize: 13, color: 'var(--muted)', maxWidth: 400 }}>
+              Supports <code>actionmaps.xml</code>, <code>Controls/Mappings/layout_*_exported.xml</code>, and shareable{' '}
+              <code>.sccs-devicemap.json</code> files.
             </div>
           </div>
         </div>

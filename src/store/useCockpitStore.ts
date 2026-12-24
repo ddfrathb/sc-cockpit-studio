@@ -44,6 +44,12 @@ import {
   type GamepadMonitorHandle,
   type LiveInputEvent,
 } from '../core/gamepadMonitor';
+import {
+  applyLearnedControlOverrides,
+  parseAndValidateDeviceMap,
+  serializeDeviceMap,
+  type SccsDeviceMap,
+} from '../core/deviceMap';
 
 const DEVICES = devicesJson as unknown as Record<string, DeviceTemplate>;
 const CATALOG = catalogJson as unknown as CatalogAction[];
@@ -356,6 +362,7 @@ export interface CockpitState {
   learnedControls: LearnedControlMap;
   seenLiveKeys: Record<string, boolean>;
   learningTarget: LearningTarget | null;
+  pendingDeviceMapImport: SccsDeviceMap | null;
 
   // Desk Layout & Focus Mode
   layoutMode: LayoutMode;
@@ -486,11 +493,15 @@ export interface CockpitState {
   pressLiveKbmKey: (js: string, ctrl: string, rawLabel: string, autoReleaseMs?: number) => void;
   releaseLiveKbmKey: (js: string, ctrl: string) => void;
 
-  // Learn Buttons mode actions
+  // Learn Buttons mode & Shareable Device Map actions
   armLearnControl: (js: string, defaultCtrl: string, label: string, isAxis?: boolean) => void;
   cancelLearnControl: () => void;
   completeLearnControl: (realCtrl: string) => void;
   resetLearnedControls: (templateId?: string) => void;
+  exportDeviceMap: (templateId: string) => void;
+  importDeviceMapText: (fileName: string, jsonText: string) => boolean;
+  confirmDeviceMapImport: (mode: 'merge' | 'replace') => void;
+  cancelDeviceMapImport: () => void;
 }
 
 const initialPersonalPresets = typeof window !== 'undefined' ? loadPersonalPresets() : [];
@@ -630,6 +641,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     learnedControls: initialLearnedControls,
     seenLiveKeys: {},
     learningTarget: null,
+    pendingDeviceMapImport: null,
 
     layoutMode: initialLayoutMode,
     cardLayouts: initialCardLayouts,
@@ -1937,24 +1949,22 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
       const lt = s.learningTarget;
       if (!lt) return;
       const prevEffective = resolveLearnedCtrl(s.learnedControls, lt.templateId, lt.defaultCtrl);
-      const nextTemplateMap = { ...(s.learnedControls[lt.templateId] || {}), [lt.defaultCtrl]: realCtrl };
-      const nextLearned: LearnedControlMap = { ...s.learnedControls, [lt.templateId]: nextTemplateMap };
-      persistLearnedControls(nextLearned);
-
-      // Migrate existing bindings on this slot from prevEffective -> realCtrl so XML export uses the real number
-      let nextBindings = s.bindings;
       if (prevEffective !== realCtrl) {
         pushHistory(`Learned "${lt.label}" (${prevEffective} → ${realCtrl}) on ${lt.js}`, 'rig');
-        nextBindings = s.bindings.map((b) =>
-          b.js === lt.js && b.ctrl === prevEffective
-            ? { ...b, ctrl: realCtrl, rawCtrl: realCtrl, isDefault: false }
-            : b
-        );
       }
+      const applied = applyLearnedControlOverrides(
+        s.bindings,
+        s.rigSlots,
+        s.learnedControls,
+        lt.templateId,
+        { [lt.defaultCtrl]: realCtrl },
+        'merge'
+      );
+      persistLearnedControls(applied.learnedControls);
 
       set({
-        learnedControls: nextLearned,
-        bindings: nextBindings,
+        learnedControls: applied.learnedControls,
+        bindings: applied.bindings,
         learningTarget: null,
         selectedKey: `${lt.js}_${realCtrl}`,
         seenLiveKeys: { ...s.seenLiveKeys, [`${lt.js}_${realCtrl}`]: true },
@@ -1995,6 +2005,81 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         'info'
       );
     },
+
+    exportDeviceMap: (templateId) => {
+      const learned = get().learnedControls[templateId];
+      if (!learned || Object.keys(learned).length === 0) {
+        get().showToast('No learned button overrides to export for this device.', 'warn');
+        return;
+      }
+      const json = serializeDeviceMap(templateId, learned);
+      const fileName = `${templateId}.sccs-devicemap.json`;
+      triggerFileDownload(fileName, json, 'application/json');
+      get().showToast(`⬇ Exported device map ${fileName} (${Object.keys(learned).length} overrides)`, 'success');
+    },
+
+    importDeviceMapText: (_fileName, jsonText) => {
+      const res = parseAndValidateDeviceMap(jsonText, DEVICES);
+      if (!res.ok) {
+        get().showToast(res.error, 'warn');
+        return false;
+      }
+      const s = get();
+      const existingCount = Object.keys(s.learnedControls[res.data.templateId] || {}).length;
+      if (existingCount > 0) {
+        set({ pendingDeviceMapImport: res.data });
+        return true;
+      }
+      const tmplName = DEVICES[res.data.templateId]?.shortName || res.data.templateId;
+      pushHistory(`Imported device map for ${tmplName}`, 'rig');
+      const applied = applyLearnedControlOverrides(
+        s.bindings,
+        s.rigSlots,
+        s.learnedControls,
+        res.data.templateId,
+        res.data.learned,
+        'replace'
+      );
+      persistLearnedControls(applied.learnedControls);
+      set({
+        learnedControls: applied.learnedControls,
+        bindings: applied.bindings,
+        pendingDeviceMapImport: null,
+      });
+      get().showToast(
+        `⬆ Imported device map for ${tmplName} (${Object.keys(res.data.learned).length} overrides${applied.migratedCount ? `, ${applied.migratedCount} binds migrated` : ''})`,
+        'success'
+      );
+      return true;
+    },
+
+    confirmDeviceMapImport: (mode) => {
+      const s = get();
+      const pending = s.pendingDeviceMapImport;
+      if (!pending) return;
+      const tmplName = DEVICES[pending.templateId]?.shortName || pending.templateId;
+      pushHistory(`Imported device map (${mode}) for ${tmplName}`, 'rig');
+      const applied = applyLearnedControlOverrides(
+        s.bindings,
+        s.rigSlots,
+        s.learnedControls,
+        pending.templateId,
+        pending.learned,
+        mode
+      );
+      persistLearnedControls(applied.learnedControls);
+      set({
+        learnedControls: applied.learnedControls,
+        bindings: applied.bindings,
+        pendingDeviceMapImport: null,
+      });
+      get().showToast(
+        `⬆ ${mode === 'merge' ? 'Merged' : 'Replaced'} device map for ${tmplName} (${Object.keys(pending.learned).length} overrides${applied.migratedCount ? `, ${applied.migratedCount} binds migrated` : ''})`,
+        'success'
+      );
+    },
+
+    cancelDeviceMapImport: () => set({ pendingDeviceMapImport: null }),
   };
 });
 
