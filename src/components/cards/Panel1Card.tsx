@@ -166,15 +166,25 @@ export const Panel1Card: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ 
     }
 
     if (z.layout === 'rockers2') {
-      // Side-by-side T3 | T4 columns directly beneath T1 | T2
+      // Side-by-side T3 | T4 columns directly beneath T1 | T2, each with horizontal ◀ Left | ▶ Right pair
       const pairs: [DeviceControl, DeviceControl][] = [];
       for (let i = 0; i < z.controls.length; i += 2) {
         pairs.push([z.controls[i], z.controls[i + 1]]);
       }
       return (
-        <div className="ctrl-row2" style={{ gap: 6 }}>
+        <div className="ctrl-row2" style={{ gap: 8 }}>
           {pairs.map(([leftCtrl, rightCtrl]) => (
-            <div key={leftCtrl.ctrl} className="ctrl-stack" style={{ gap: 4 }}>
+            <div
+              key={leftCtrl.ctrl}
+              className="ctrl-row2"
+              style={{
+                gap: 4,
+                padding: 4,
+                borderRadius: 7,
+                background: 'rgba(6, 11, 22, 0.55)',
+                border: '1px solid rgba(56, 189, 248, 0.14)',
+              }}
+            >
               <ControlNode
                 js={slot.js}
                 ctrl={leftCtrl.ctrl}
@@ -194,19 +204,32 @@ export const Panel1Card: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ 
     }
 
     if (z.layout === 'toggles6') {
-      // 3 columns × 2 rows of vertical metal toggle pairs (T5, T6, T7 / T8, T9, T10)
+      // 3 columns × 2 rows of vertical metal toggle pairs (T5–T7 top row, divider, T8–T10 bottom row)
       const pairs: [DeviceControl, DeviceControl][] = [];
       for (let i = 0; i < z.controls.length; i += 2) {
         pairs.push([z.controls[i], z.controls[i + 1]]);
       }
+      const topRow = pairs.slice(0, 3);
+      const bottomRow = pairs.slice(3, 6);
       return (
-        <div className="ctrl-row3" style={{ gap: 6 }}>
-          {pairs.map(([up, dn]) => (
-            <div key={up.ctrl} className="ctrl-stack" style={{ gap: 4 }}>
-              <ControlNode js={slot.js} ctrl={up.ctrl} label={up.label} bindings={byCtrl.get(up.ctrl) || []} />
-              <ControlNode js={slot.js} ctrl={dn.ctrl} label={dn.label} bindings={byCtrl.get(dn.ctrl) || []} />
-            </div>
-          ))}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="ctrl-row3" style={{ gap: 6 }}>
+            {topRow.map(([up, dn]) => (
+              <div key={up.ctrl} className="ctrl-stack" style={{ gap: 4 }}>
+                <ControlNode js={slot.js} ctrl={up.ctrl} label={up.label} bindings={byCtrl.get(up.ctrl) || []} />
+                <ControlNode js={slot.js} ctrl={dn.ctrl} label={dn.label} bindings={byCtrl.get(dn.ctrl) || []} />
+              </div>
+            ))}
+          </div>
+          <div style={{ height: 1, background: 'rgba(56, 189, 248, 0.2)', margin: '1px 0' }} />
+          <div className="ctrl-row3" style={{ gap: 6 }}>
+            {bottomRow.map(([up, dn]) => (
+              <div key={up.ctrl} className="ctrl-stack" style={{ gap: 4 }}>
+                <ControlNode js={slot.js} ctrl={up.ctrl} label={up.label} bindings={byCtrl.get(up.ctrl) || []} />
+                <ControlNode js={slot.js} ctrl={dn.ctrl} label={dn.label} bindings={byCtrl.get(dn.ctrl) || []} />
+              </div>
+            ))}
+          </div>
         </div>
       );
     }
