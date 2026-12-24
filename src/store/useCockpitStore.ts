@@ -196,6 +196,7 @@ export interface CockpitState {
   liveUsbAutoSelect: boolean;
   liveActiveKeys: string[];
   liveKbmActiveKeys: string[];
+  liveAxisValues: Record<string, number>;
   liveGamepads: ConnectedGamepadInfo[];
   liveLastEvent: LiveInputEvent | null;
   liveGamepadOverrides: Record<number, string>;
@@ -412,6 +413,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     liveUsbAutoSelect: true,
     liveActiveKeys: [],
     liveKbmActiveKeys: [],
+    liveAxisValues: {},
     liveGamepads: [],
     liveLastEvent: null,
     liveGamepadOverrides: {},
@@ -1343,6 +1345,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
               const nextPatch: Partial<CockpitState> = {
                 liveUsbBackend: gmState.backend,
                 liveActiveKeys: gmState.activeKeys,
+                liveAxisValues: gmState.axisValues || {},
                 liveGamepads: gmState.gamepads,
                 liveLastEvent: gmState.lastEvent,
               };
@@ -1369,7 +1372,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           if (entry.timer) clearTimeout(entry.timer);
         }
         kbmKeyLatchMap.clear();
-        set({ liveUsbEnabled: false, liveActiveKeys: [], liveKbmActiveKeys: [] });
+        set({ liveUsbEnabled: false, liveActiveKeys: [], liveKbmActiveKeys: [], liveAxisValues: {} });
         get().showToast('Live Input Monitor paused', 'info');
       }
     },

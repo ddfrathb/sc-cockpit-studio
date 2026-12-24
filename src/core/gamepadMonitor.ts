@@ -53,6 +53,8 @@ export interface GamepadMonitorState {
   activeKeys: string[];
   gamepads: ConnectedGamepadInfo[];
   lastEvent: LiveInputEvent | null;
+  /** Quantized integer axis readouts (-100..100) keyed by `${js}_${ctrl}` */
+  axisValues: Record<string, number>;
 }
 
 export interface GamepadMonitorOptions {
@@ -93,6 +95,28 @@ export interface GamepadMonitorHandle {
 const DEFAULT_AXIS_CTRLS = ['x', 'y', 'z', 'rotx', 'roty', 'rotz', 'slider1', 'slider2'];
 const PANEL1_AXIS_CTRLS = ['slider1', 'slider2'];
 const NATIVE_AXIS_KEYS: Array<keyof NativeAxes> = ['x', 'y', 'z', 'rotx', 'roty', 'rotz', 'slider1', 'slider2'];
+
+function quantizeAxis(val: number): number {
+  const q = Math.round(Math.max(-1, Math.min(1, val)) * 100);
+  return Object.is(q, -0) ? 0 : q;
+}
+
+function hasSignificantAxisChange(
+  prev: Record<string, number>,
+  next: Record<string, number>
+): boolean {
+  const prevKeys = Object.keys(prev);
+  const nextKeys = Object.keys(next);
+  if (prevKeys.length !== nextKeys.length) return true;
+  for (const key of nextKeys) {
+    if (!(key in prev)) return true;
+    const p = prev[key];
+    const n = next[key];
+    if (Math.abs(n - p) >= 2) return true;
+    if ((p < 0 && n >= 0) || (p > 0 && n <= 0)) return true;
+  }
+  return false;
+}
 
 interface TauriGlobal {
   core?: {
@@ -250,6 +274,7 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
   let prevBackend: GamepadBackend | null = null;
   let prevKeysSig = '';
   let prevGamepadsSig = '';
+  let prevEmittedAxisValues: Record<string, number> = {};
   let prevPhysicalKeySet = new Set<string>();
   let lastEvent: LiveInputEvent | null = null;
 
@@ -266,6 +291,7 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
     activeKeySet: Set<string>,
     physicalKeySet: Set<string>,
     gamepads: ConnectedGamepadInfo[],
+    axisValues: Record<string, number>,
     newlyTriggered: LiveInputEvent | null,
     now: number
   ): GamepadMonitorState => {
@@ -289,18 +315,21 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
     const gamepadsSig = gamepads
       .map((g) => `${g.index}:${g.id}:${g.matchedJs || ''}:${g.buttonCount}:${g.axisCount}`)
       .join('|');
+    const axesChanged = hasSignificantAxisChange(prevEmittedAxisValues, axisValues);
 
     const state: GamepadMonitorState = {
       backend,
       activeKeys,
       gamepads,
       lastEvent,
+      axisValues,
     };
 
-    if (backend !== prevBackend || keysSig !== prevKeysSig || gamepadsSig !== prevGamepadsSig) {
+    if (backend !== prevBackend || keysSig !== prevKeysSig || gamepadsSig !== prevGamepadsSig || axesChanged) {
       prevBackend = backend;
       prevKeysSig = keysSig;
       prevGamepadsSig = gamepadsSig;
+      prevEmittedAxisValues = { ...axisValues };
       prevPhysicalKeySet = physicalKeySet;
       opts.onStateChange(state);
     } else {
@@ -347,6 +376,7 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
     const activeKeySet = new Set<string>();
     const physicalKeySet = new Set<string>();
     const gamepads: ConnectedGamepadInfo[] = [];
+    const axisValues: Record<string, number> = {};
     let newlyTriggered: LiveInputEvent | null = null;
     const now = getNow();
 
@@ -436,12 +466,13 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
       for (const axisKey of NATIVE_AXIS_KEYS) {
         const val = axesObj[axisKey];
         if (typeof val !== 'number' || !Number.isFinite(val)) continue;
+        const key = `${slot.js}_${axisKey}`;
+        axisValues[key] = quantizeAxis(val);
         if (base.values[axisKey] === undefined) {
           base.values[axisKey] = val;
         }
         const rest = base.values[axisKey];
         if (Math.abs(val - rest) > axisThreshold) {
-          const key = `${slot.js}_${axisKey}`;
           physicalKeySet.add(key);
           if (!prevPhysicalKeySet.has(key) && !newlyTriggered) {
             newlyTriggered = {
@@ -469,7 +500,7 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
     }
 
     activeBackend = 'directinput';
-    return finalizeState('directinput', activeKeys, activeKeySet, physicalKeySet, gamepads, newlyTriggered, now);
+    return finalizeState('directinput', activeKeys, activeKeySet, physicalKeySet, gamepads, axisValues, newlyTriggered, now);
   };
 
   const pollOnce = (): GamepadMonitorState => {
@@ -486,6 +517,7 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
     const activeKeySet = new Set<string>();
     const physicalKeySet = new Set<string>();
     const gamepads: ConnectedGamepadInfo[] = [];
+    const axisValues: Record<string, number> = {};
     let newlyTriggered: LiveInputEvent | null = null;
     const now = getNow();
 
@@ -545,13 +577,15 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
         }
       }
 
-      // Significant axis deflections relative to resting baseline
+      // Significant axis deflections relative to resting baseline + quantized -100..100 live readouts
       for (let i = 0; i < curAxes.length; i++) {
         const val = curAxes[i];
+        if (typeof val !== 'number' || !Number.isFinite(val)) continue;
+        const ctrl = resolveAxisCtrl(i, tmpl);
+        const key = `${slot.js}_${ctrl}`;
+        axisValues[key] = quantizeAxis(val);
         const rest = base.values[i] ?? 0;
         if (Math.abs(val - rest) > axisThreshold) {
-          const ctrl = resolveAxisCtrl(i, tmpl);
-          const key = `${slot.js}_${ctrl}`;
           physicalKeySet.add(key);
           if (!prevPhysicalKeySet.has(key) && !newlyTriggered) {
             newlyTriggered = {
@@ -579,7 +613,7 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
     }
 
     activeBackend = 'web_gamepad';
-    return finalizeState('web_gamepad', activeKeys, activeKeySet, physicalKeySet, gamepads, newlyTriggered, now);
+    return finalizeState('web_gamepad', activeKeys, activeKeySet, physicalKeySet, gamepads, axisValues, newlyTriggered, now);
   };
 
   const pollNativeOnce = async (): Promise<GamepadMonitorState> => {
@@ -690,6 +724,7 @@ export function createGamepadMonitor(opts: GamepadMonitorOptions): GamepadMonito
     nativeAxisBaselines.clear();
     latchedUntil.clear();
     prevPhysicalKeySet = new Set();
+    prevEmittedAxisValues = {};
     prevBackend = null;
     prevKeysSig = '';
     prevGamepadsSig = '';

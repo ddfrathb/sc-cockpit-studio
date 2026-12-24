@@ -105,14 +105,27 @@ describe('Live USB Gamepad / Controller Monitor (gamepadMonitor)', () => {
       getGamepads: () => currentGamepads,
     });
 
-    // Poll 1: initial connect + baseline calibration -> 0 active keys, 1 matched gamepad
+    // Poll 1: initial connect + baseline calibration -> 0 active keys, 1 matched gamepad, quantized axisValues
     const s1 = monitor.pollOnce();
     expect(s1.gamepads.length).toBe(1);
     expect(s1.gamepads[0].matchedJs).toBe('js4');
     expect(s1.activeKeys).toEqual([]);
+    expect(s1.axisValues).toEqual({ js4_slider1: -100, js4_slider2: 90 });
     expect(onStateChange).toHaveBeenCalledTimes(1);
 
     // Poll 2: identical resting state -> NO extra onStateChange call!
+    monitor.pollOnce();
+    expect(onStateChange).toHaveBeenCalledTimes(1);
+
+    // Sub-threshold 1% analog jitter (-0.99 vs -1.00) -> NO redundant onStateChange call!
+    currentGamepads = [
+      mockGamepad({
+        index: 0,
+        id: 'VPC Control Panel #1 (Vendor: 3344 Product: 0259)',
+        buttons: Array.from({ length: 41 }, () => ({ pressed: false })),
+        axes: [-0.99, 0.9],
+      }),
+    ];
     monitor.pollOnce();
     expect(onStateChange).toHaveBeenCalledTimes(1);
 
@@ -151,6 +164,7 @@ describe('Live USB Gamepad / Controller Monitor (gamepadMonitor)', () => {
     const s5 = monitor.pollOnce();
     expect(s5.activeKeys).toEqual(['js4_slider1']);
     expect(s5.lastEvent?.ctrl).toBe('slider1');
+    expect(s5.axisValues).toEqual({ js4_slider1: -20, js4_slider2: 90 });
     expect(onStateChange).toHaveBeenCalledTimes(3);
 
     // Recalibrate axes -> -0.2 becomes new resting baseline -> activeKeys clears
@@ -297,6 +311,13 @@ describe('Live USB Gamepad / Controller Monitor (gamepadMonitor)', () => {
     expect(s1.gamepads[0].buttonCount).toBe(41);
     expect(s1.gamepads[1].matchedJs).toBe('js2');
     expect(s1.activeKeys).toEqual([]);
+    expect(s1.axisValues).toEqual({
+      js4_slider1: -100,
+      js4_slider2: 80,
+      js2_x: 0,
+      js2_y: 0,
+      js2_z: 0,
+    });
 
     // Trigger Panel #1 E1 CW (button34) + E3 CW (button41) + Left Stick POV hat1_up + slider1 & x deflection
     snapshot = {
@@ -322,6 +343,8 @@ describe('Live USB Gamepad / Controller Monitor (gamepadMonitor)', () => {
     expect(s2.activeKeys).toContain('js4_slider1');
     expect(s2.activeKeys).toContain('js2_hat1_up');
     expect(s2.activeKeys).toContain('js2_x');
+    expect(s2.axisValues.js4_slider1).toBe(-10);
+    expect(s2.axisValues.js2_x).toBe(85);
 
     // Release rotary encoders 30ms later -> button34, button41, hat1_up remain latched for 350ms
     nowMs += 30;

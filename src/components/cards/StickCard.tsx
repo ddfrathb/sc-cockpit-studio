@@ -15,6 +15,8 @@ export function shortActionLabel(name: string, density: 'compact' | 'full'): str
     .replace(/^Pin Selected Target\s*\(Slot\s*(\d)\)/i, 'Pin #$1');
 }
 
+const ANALOG_AXIS_CTRLS = new Set(['x', 'y', 'z', 'rotx', 'roty', 'rotz', 'slider1', 'slider2']);
+
 function getActivationBadge(b: Binding): { text: string; cls: string } | null {
   if (b.unbind) return { text: 'UNBIND', cls: 'unbind' };
   if (b.activationMode === 'double_tap' || (b.multiTap && b.multiTap >= 2)) {
@@ -46,9 +48,12 @@ export const ControlNode: React.FC<{
   } = useCockpitStore();
 
   const key = `${js}_${ctrl}`;
+  const isAnalogAxis = ANALOG_AXIS_CTRLS.has(ctrl);
   const isLivePressed = useCockpitStore(
     (s) => s.liveActiveKeys.includes(key) || s.liveKbmActiveKeys.includes(key)
   );
+  const liveUsbEnabled = useCockpitStore((s) => s.liveUsbEnabled);
+  const liveAxisVal = useCockpitStore((s) => (isAnalogAxis ? s.liveAxisValues[key] : undefined));
   const liveUsbBackend = useCockpitStore((s) => s.liveUsbBackend);
   const isSelected = selectedKey === key;
   const q = searchQuery.trim().toLowerCase();
@@ -160,6 +165,30 @@ export const ControlNode: React.FC<{
             </>
           )}
         </div>
+        {isAnalogAxis && liveUsbEnabled && liveAxisVal !== undefined && (() => {
+          const clamped = Math.max(-100, Math.min(100, liveAxisVal));
+          const leftPct = clamped < 0 ? 50 + clamped / 2 : 50;
+          const widthPct = Math.abs(clamped) / 2;
+          const formatted = clamped > 0 ? `+${clamped}` : `${clamped}`;
+          return (
+            <div className="axis-meter" aria-label={`Live axis value ${formatted}`}>
+              <div className="axis-meter-labels">
+                <span>-100</span>
+                <span className={`axis-meter-val ${Math.abs(clamped) >= 5 ? 'active' : ''}`}>{formatted}</span>
+                <span>+100</span>
+              </div>
+              <div className="axis-meter-track">
+                <div className="axis-meter-zero" />
+                {widthPct > 0 && (
+                  <div
+                    className="axis-meter-fill"
+                    style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+                  />
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       <HoverTooltip anchor={hoverAnchor}>
