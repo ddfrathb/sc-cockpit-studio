@@ -93,10 +93,10 @@ export const Navbar: React.FC = () => {
                 setProfOpen(false);
                 setLayoutOpen(false);
               }}
-              title={`Local Companion Bridge active (${connectedFolderPath || connectedFolderName}). Click to switch channel or folder.`}
+              title={`Desktop App active (${connectedFolderPath || connectedFolderName}). Click to switch channel or folder.`}
             >
               <span className="mode-dot" />
-              <span>⚡ Local Mode Connected</span>
+              <span>⚡ Desktop App</span>
               <span style={{ opacity: 0.85, fontFamily: 'monospace' }}>({activeChannel})</span>
               <span style={{ opacity: 0.7 }}>▾</span>
             </button>
@@ -129,7 +129,7 @@ export const Navbar: React.FC = () => {
           {localOpen && connectedFolderName && (
             <div className="popover" style={{ left: 0, right: 'auto', minWidth: 300 }}>
               <div style={{ fontSize: 11, fontWeight: 800, color: '#86efac', textTransform: 'uppercase', marginBottom: 4 }}>
-                {localBridgeAvailable ? '⚡ Local Companion Bridge' : '📂 Connected SC Folder'}
+                {localBridgeAvailable ? '⚡ Desktop App (Native)' : '📂 Connected SC Folder'}
               </div>
               <div style={{ fontSize: 11, color: 'var(--muted)', wordBreak: 'break-all', marginBottom: 8 }}>
                 {connectedFolderPath || connectedFolderName}

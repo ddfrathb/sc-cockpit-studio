@@ -120,13 +120,13 @@ export const SetupDrawer: React.FC = () => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                   <div style={{ fontWeight: 800, fontSize: 12.5 }}>
                     {localBridgeAvailable
-                      ? '⚡ Local Mode — Auto-Connected SC Install'
+                      ? '⚡ Desktop App — Auto-Connected SC Install'
                       : '📂 Star Citizen Game Folder (LIVE / PTU / EPTU)'}
                   </div>
                   {localBridgeAvailable && (
                     <span className="mode-pill local" style={{ padding: '2px 7px', fontSize: 10, cursor: 'default' }}>
                       <span className="mode-dot" />
-                      Bridge Active
+                      Desktop App
                     </span>
                   )}
                 </div>
@@ -139,8 +139,8 @@ export const SetupDrawer: React.FC = () => {
                     </>
                   ) : (
                     <>
-                      Pick your StarCitizen folder (or drag-and-drop any <code>.xml</code> anywhere on the app). Tip: run{' '}
-                      <code>Start_Cockpit_Studio.bat</code> locally for zero-prompt auto-detection across all drives.
+                      Pick your StarCitizen folder (or drag-and-drop any <code>.xml</code> anywhere on the app), or use
+                      the Windows Desktop App for zero-prompt auto-detection across all drives.
                     </>
                   )}
                 </div>
@@ -167,15 +167,13 @@ export const SetupDrawer: React.FC = () => {
                 )}
 
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {!localBridgeAvailable && (
-                    <button
-                      className="btn btn-primary btn-sm"
-                      disabled={!activeFsAdapter.isSupported()}
-                      onClick={() => void connectGameFolder()}
-                    >
-                      📂 {connectedFolderName ? 'Reconnect Folder' : 'Connect SC Folder'}
-                    </button>
-                  )}
+                  <button
+                    className="btn btn-primary btn-sm"
+                    disabled={!activeFsAdapter.isSupported()}
+                    onClick={() => void connectGameFolder()}
+                  >
+                    📂 {connectedFolderName ? 'Change SC Folder' : 'Connect SC Folder'}
+                  </button>
                   {localBridgeAvailable && connectedFolderName && (
                     <button
                       className="btn btn-sm"

@@ -29,8 +29,5 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Verify local bridge syntax
-        run: node --check launcher/sc-cockpit-bridge.mjs
-
       - name: Build production bundle
         run: npm run build

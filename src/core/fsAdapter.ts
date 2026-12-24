@@ -56,281 +56,6 @@ export interface FsAdapter {
 }
 
 const KNOWN_CHANNELS: GameChannel[] = ['LIVE', 'PTU', 'EPTU', 'HOTFIX'];
-const DEFAULT_BRIDGE_ORIGIN = 'http://127.0.0.1:4173';
-
-function isLoopbackLocation(): boolean {
-  if (typeof window === 'undefined' || !window.location) return false;
-  const host = window.location.hostname;
-  return host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
-}
-
-async function fetchJsonWithTimeout<T>(
-  url: string,
-  init: RequestInit = {},
-  timeoutMs = 5000
-): Promise<T> {
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
-  try {
-    const res = await fetch(url, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(init.headers || {}),
-      },
-      signal: controller ? controller.signal : undefined,
-    });
-    const text = await res.text();
-    let data: unknown = null;
-    if (text) {
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = { error: text };
-      }
-    }
-    if (!res.ok) {
-      const msg =
-        data && typeof data === 'object' && 'error' in data && typeof (data as { error?: unknown }).error === 'string'
-          ? (data as { error: string }).error
-          : `Local bridge request failed (${res.status})`;
-      throw new Error(msg);
-    }
-    return data as T;
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
-interface BridgeStatusApiResponse {
-  ok: boolean;
-  app?: string;
-  version?: string;
-  platform?: string;
-  activeRoot?: string | null;
-  folderName?: string | null;
-  channels?: GameChannel[];
-  activeChannel?: GameChannel;
-  installs?: DiscoveredInstall[];
-}
-
-interface BridgeScanApiResponse {
-  ok: boolean;
-  channel: GameChannel;
-  activeRoot: string;
-  folderName: string;
-  channels: GameChannel[];
-  files: ScannedGameXml[];
-}
-
-/**
- * Local companion bridge adapter (talks to `launcher/sc-cockpit-bridge.mjs` on 127.0.0.1).
- * Works across ALL browsers (Chrome, Edge, Firefox, Brave) with zero folder permission prompts.
- */
-export class LocalBridgeFsAdapter implements FsAdapter {
-  readonly mode = 'local_bridge' as const;
-  private baseUrl: string;
-  private lastStatus: BridgeStatus | null = null;
-
-  constructor(baseUrl = '') {
-    this.baseUrl = baseUrl.replace(/\/+$/, '');
-  }
-
-  getBaseUrl(): string {
-    return this.baseUrl;
-  }
-
-  isSupported(): boolean {
-    return typeof fetch === 'function';
-  }
-
-  async probeStatus(timeoutMs = 1500): Promise<BridgeStatus> {
-    const empty: BridgeStatus = {
-      available: false,
-      activeRoot: null,
-      folderName: null,
-      channels: ['LIVE'],
-      activeChannel: 'LIVE',
-      installs: [],
-    };
-    if (!this.isSupported()) return empty;
-
-    try {
-      const data = await fetchJsonWithTimeout<BridgeStatusApiResponse>(
-        `${this.baseUrl}/api/status`,
-        { method: 'GET' },
-        timeoutMs
-      );
-      if (!data || data.ok !== true || data.app !== 'sc-cockpit-studio-bridge') {
-        return empty;
-      }
-      const channels: GameChannel[] =
-        Array.isArray(data.channels) && data.channels.length > 0 ? data.channels : ['LIVE'];
-      const activeChannel: GameChannel =
-        data.activeChannel && channels.includes(data.activeChannel)
-          ? data.activeChannel
-          : channels.includes('LIVE')
-            ? 'LIVE'
-            : channels[0];
-      const status: BridgeStatus = {
-        available: true,
-        version: data.version,
-        platform: data.platform,
-        activeRoot: data.activeRoot ?? null,
-        folderName: data.folderName ?? null,
-        channels,
-        activeChannel,
-        installs: Array.isArray(data.installs) ? data.installs : [],
-        baseUrl: this.baseUrl,
-      };
-      this.lastStatus = status;
-      return status;
-    } catch {
-      return empty;
-    }
-  }
-
-  async discoverInstalls(): Promise<DiscoveredInstall[]> {
-    const data = await fetchJsonWithTimeout<BridgeStatusApiResponse>(
-      `${this.baseUrl}/api/discover`,
-      { method: 'GET' },
-      8000
-    );
-    const installs = Array.isArray(data.installs) ? data.installs : [];
-    if (this.lastStatus) {
-      this.lastStatus = {
-        ...this.lastStatus,
-        activeRoot: data.activeRoot ?? this.lastStatus.activeRoot,
-        folderName: data.folderName ?? this.lastStatus.folderName,
-        channels: Array.isArray(data.channels) && data.channels.length > 0 ? data.channels : this.lastStatus.channels,
-        activeChannel: data.activeChannel ?? this.lastStatus.activeChannel,
-        installs,
-      };
-    }
-    return installs;
-  }
-
-  async selectInstallRoot(rootPath: string): Promise<ConnectedFolderResult> {
-    const data = await fetchJsonWithTimeout<BridgeStatusApiResponse>(
-      `${this.baseUrl}/api/select-root`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ rootPath }),
-      },
-      8000
-    );
-    const channels: GameChannel[] =
-      Array.isArray(data.channels) && data.channels.length > 0 ? data.channels : ['LIVE'];
-    const activeChannel: GameChannel =
-      data.activeChannel && channels.includes(data.activeChannel)
-        ? data.activeChannel
-        : channels.includes('LIVE')
-          ? 'LIVE'
-          : channels[0];
-    const files = await this.scanChannel(activeChannel);
-    return {
-      folderName: data.folderName || 'StarCitizen',
-      folderPath: data.activeRoot || rootPath,
-      channels,
-      activeChannel,
-      files,
-      mode: 'local_bridge',
-      installs: Array.isArray(data.installs) ? data.installs : undefined,
-    };
-  }
-
-  async connectGameFolder(rootPath?: string): Promise<ConnectedFolderResult> {
-    if (rootPath && rootPath.trim()) {
-      return this.selectInstallRoot(rootPath.trim());
-    }
-    const data = await fetchJsonWithTimeout<BridgeStatusApiResponse>(
-      `${this.baseUrl}/api/discover`,
-      { method: 'GET' },
-      8000
-    );
-    if (!data.activeRoot) {
-      throw new Error(
-        'No Star Citizen installation was auto-detected. Use Set Custom Folder Path to point to your StarCitizen directory.'
-      );
-    }
-    const channels: GameChannel[] =
-      Array.isArray(data.channels) && data.channels.length > 0 ? data.channels : ['LIVE'];
-    const activeChannel: GameChannel =
-      data.activeChannel && channels.includes(data.activeChannel)
-        ? data.activeChannel
-        : channels.includes('LIVE')
-          ? 'LIVE'
-          : channels[0];
-    const files = await this.scanChannel(activeChannel);
-    return {
-      folderName: data.folderName || 'StarCitizen',
-      folderPath: data.activeRoot,
-      channels,
-      activeChannel,
-      files,
-      mode: 'local_bridge',
-      installs: Array.isArray(data.installs) ? data.installs : [],
-    };
-  }
-
-  async scanChannel(channel: GameChannel): Promise<ScannedGameXml[]> {
-    const data = await fetchJsonWithTimeout<BridgeScanApiResponse>(
-      `${this.baseUrl}/api/scan?channel=${encodeURIComponent(channel)}`,
-      { method: 'GET' },
-      10000
-    );
-    return Array.isArray(data.files) ? data.files : [];
-  }
-
-  async writeActiveActionMaps(
-    channel: GameChannel,
-    xmlText: string
-  ): Promise<{ backupFileName: string | null }> {
-    const data = await fetchJsonWithTimeout<{ ok: boolean; backupFileName?: string | null }>(
-      `${this.baseUrl}/api/save-active`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ channel, xmlText }),
-      },
-      10000
-    );
-    return { backupFileName: data.backupFileName ?? null };
-  }
-
-  async writeMappingExport(channel: GameChannel, fileName: string, xmlText: string): Promise<void> {
-    await fetchJsonWithTimeout<{ ok: boolean }>(
-      `${this.baseUrl}/api/save-export`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ channel, fileName, xmlText }),
-      },
-      10000
-    );
-  }
-
-  async deleteMappingExport(channel: GameChannel, fileName: string): Promise<void> {
-    await fetchJsonWithTimeout<{ ok: boolean }>(
-      `${this.baseUrl}/api/delete-export`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ channel, fileName }),
-      },
-      10000
-    );
-  }
-
-  async openFolder(channel?: GameChannel, subfolder: OpenFolderTarget = 'root'): Promise<string | null> {
-    const data = await fetchJsonWithTimeout<{ ok: boolean; path?: string }>(
-      `${this.baseUrl}/api/open-folder`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ channel, subfolder }),
-      },
-      5000
-    );
-    return data.path ?? null;
-  }
-}
 
 async function tryGetDir(
   parent: FileSystemDirectoryHandle,
@@ -388,7 +113,7 @@ export class BrowserFsAdapter implements FsAdapter {
   async connectGameFolder(): Promise<ConnectedFolderResult> {
     if (!this.isSupported()) {
       throw new Error(
-        'Direct folder access requires Chrome/Edge or Local Desktop Mode (Start_Cockpit_Studio.bat). Use Import/Download XML on other browsers.'
+        'Direct folder access requires Chrome/Edge or the Windows Desktop App (.exe / .msi). Use Import/Download XML on other browsers.'
       );
     }
     const picker = (
@@ -741,18 +466,15 @@ export class TauriFsAdapter implements FsAdapter {
 
 /**
  * Hybrid delegating adapter:
- * - Uses TauriFsAdapter when running inside a native Tauri shell.
- * - Auto-upgrades to LocalBridgeFsAdapter when served by or connected to `sc-cockpit-bridge.mjs`.
- * - Falls back gracefully to BrowserFsAdapter (File System Access API or download/import) on the web.
+ * - Uses TauriFsAdapter when running inside the native Windows Tauri v2 desktop app.
+ * - Falls back cleanly to BrowserFsAdapter (File System Access API or XML import/download) on the web.
  */
 export class HybridFsAdapter implements FsAdapter {
   private readonly tauri = new TauriFsAdapter();
   private readonly browser = new BrowserFsAdapter();
-  private bridge: LocalBridgeFsAdapter | null = null;
 
   private get delegate(): FsAdapter {
     if (this.tauri.isSupported()) return this.tauri;
-    if (this.bridge) return this.bridge;
     return this.browser;
   }
 
@@ -761,23 +483,18 @@ export class HybridFsAdapter implements FsAdapter {
   }
 
   isLocalBridgeActive(): boolean {
-    return this.tauri.isSupported() || this.bridge !== null;
-  }
-
-  setLocalBridge(adapter: LocalBridgeFsAdapter | null): void {
-    this.bridge = adapter;
+    return this.tauri.isSupported();
   }
 
   isSupported(): boolean {
     return this.delegate.isSupported();
   }
 
-  async detectLocalBridge(timeoutMs = 1200, explicitBaseUrl?: string): Promise<BridgeStatus> {
+  async detectLocalBridge(): Promise<BridgeStatus> {
     if (this.tauri.isSupported()) {
       return this.tauri.probeStatus();
     }
-
-    const empty: BridgeStatus = {
+    return {
       available: false,
       activeRoot: null,
       folderName: null,
@@ -785,67 +502,15 @@ export class HybridFsAdapter implements FsAdapter {
       activeChannel: 'LIVE',
       installs: [],
     };
-
-    const candidates: string[] = [];
-    if (explicitBaseUrl !== undefined) {
-      candidates.push(explicitBaseUrl);
-    } else if (isLoopbackLocation()) {
-      // Same-origin first (works on any port chosen by sc-cockpit-bridge.mjs)
-      candidates.push('');
-      // Also check default bridge port when running Vite dev server locally
-      if (typeof window !== 'undefined' && window.location.origin !== DEFAULT_BRIDGE_ORIGIN) {
-        candidates.push(DEFAULT_BRIDGE_ORIGIN);
-      }
-    } else {
-      // Hosted on GitHub Pages or remote origin — never trigger noisy PNA/mixed-content probes
-      return empty;
-    }
-
-    for (const baseUrl of candidates) {
-      const candidate = new LocalBridgeFsAdapter(baseUrl);
-      const status = await candidate.probeStatus(timeoutMs);
-      if (status.available) {
-        this.bridge = candidate;
-        return status;
-      }
-    }
-
-    this.bridge = null;
-    return empty;
   }
 
-  async autoConnectLocalBridge(
-    timeoutMs = 1500,
-    explicitBaseUrl?: string
-  ): Promise<{ status: BridgeStatus; connected: ConnectedFolderResult | null }> {
-    const status = await this.detectLocalBridge(timeoutMs, explicitBaseUrl);
-    if (!status.available || !status.activeRoot) {
-      return { status, connected: null };
-    }
-    if (this.tauri.isSupported()) {
-      try {
-        const files = await this.tauri.scanChannel(status.activeChannel);
-        return {
-          status,
-          connected: {
-            folderName: status.folderName || 'StarCitizen',
-            folderPath: status.activeRoot,
-            channels: status.channels,
-            activeChannel: status.activeChannel,
-            files,
-            mode: 'tauri',
-            installs: status.installs,
-          },
-        };
-      } catch {
-        return { status, connected: null };
-      }
-    }
-    if (!this.bridge) {
+  async autoConnectLocalBridge(): Promise<{ status: BridgeStatus; connected: ConnectedFolderResult | null }> {
+    const status = await this.detectLocalBridge();
+    if (!this.tauri.isSupported() || !status.available || !status.activeRoot) {
       return { status, connected: null };
     }
     try {
-      const files = await this.bridge.scanChannel(status.activeChannel);
+      const files = await this.tauri.scanChannel(status.activeChannel);
       return {
         status,
         connected: {
@@ -854,7 +519,7 @@ export class HybridFsAdapter implements FsAdapter {
           channels: status.channels,
           activeChannel: status.activeChannel,
           files,
-          mode: 'local_bridge',
+          mode: 'tauri',
           installs: status.installs,
         },
       };
@@ -888,22 +553,17 @@ export class HybridFsAdapter implements FsAdapter {
 
   async discoverInstalls(): Promise<DiscoveredInstall[]> {
     if (this.tauri.isSupported()) return this.tauri.discoverInstalls();
-    if (this.bridge) return this.bridge.discoverInstalls();
     return [];
   }
 
   async selectInstallRoot(rootPath: string): Promise<ConnectedFolderResult> {
     if (this.tauri.isSupported()) return this.tauri.selectInstallRoot(rootPath);
-    if (!this.bridge) {
-      throw new Error('Selecting an install path directly requires Local Desktop Mode.');
-    }
-    return this.bridge.selectInstallRoot(rootPath);
+    throw new Error('Selecting an install path directly requires the Windows Desktop App.');
   }
 
   async openFolder(channel?: GameChannel, subfolder: OpenFolderTarget = 'root'): Promise<string | null> {
     if (this.tauri.isSupported()) return this.tauri.openFolder(channel, subfolder);
-    if (!this.bridge) return null;
-    return this.bridge.openFolder(channel, subfolder);
+    return null;
   }
 }
 
@@ -921,13 +581,10 @@ export function triggerFileDownload(fileName: string, content: string, mime = 'a
 
 export const activeFsAdapter = new HybridFsAdapter();
 
-export function detectLocalBridge(timeoutMs = 1200, explicitBaseUrl?: string): Promise<BridgeStatus> {
-  return activeFsAdapter.detectLocalBridge(timeoutMs, explicitBaseUrl);
+export function detectLocalBridge(): Promise<BridgeStatus> {
+  return activeFsAdapter.detectLocalBridge();
 }
 
-export function autoConnectLocalBridge(
-  timeoutMs = 1500,
-  explicitBaseUrl?: string
-): Promise<{ status: BridgeStatus; connected: ConnectedFolderResult | null }> {
-  return activeFsAdapter.autoConnectLocalBridge(timeoutMs, explicitBaseUrl);
+export function autoConnectLocalBridge(): Promise<{ status: BridgeStatus; connected: ConnectedFolderResult | null }> {
+  return activeFsAdapter.autoConnectLocalBridge();
 }

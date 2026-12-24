@@ -61,7 +61,7 @@ export const OnboardingModal: React.FC = () => {
             <div style={{ flex: '1 1 320px' }}>
               <div style={{ fontWeight: 800, fontSize: 14 }}>
                 {localBridgeAvailable && connectedFolderName
-                  ? `⚡ Local Mode Connected: ${connectedFolderName} (${activeChannel})`
+                  ? `⚡ Desktop App Connected: ${connectedFolderName} (${activeChannel})`
                   : '📂 Connect Your Star Citizen Folder (Recommended)'}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 3 }}>

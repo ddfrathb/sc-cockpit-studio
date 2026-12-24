@@ -10,9 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run --no-threads",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit",
-    "start:local": "node launcher/sc-cockpit-bridge.mjs",
-    "start:local:build": "npm run build && node launcher/sc-cockpit-bridge.mjs"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "react": "^18.2.0",

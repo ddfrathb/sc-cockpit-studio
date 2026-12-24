@@ -449,7 +449,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         }
       }
 
-      // 2. Silently probe Local Companion Bridge when running locally (Start_Cockpit_Studio.bat)
+      // 2. Auto-detect Desktop App (Tauri) Star Citizen install on startup
       try {
         const { status, connected } = await autoConnectLocalBridge();
         if (status.available) {
@@ -478,7 +478,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
             get().selectProfile(scanned[0].id);
           }
           get().showToast(
-            `⚡ Local Mode Connected: ${connected.folderName} (${connected.activeChannel} • ${scanned.length} XMLs)`,
+            `⚡ Desktop App Connected: ${connected.folderName} (${connected.activeChannel} • ${scanned.length} XMLs)`,
             'success'
           );
         }
@@ -742,7 +742,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         if (opened) {
           get().showToast(`📂 Opened ${opened}`, 'info');
         } else {
-          get().showToast('Opening folders in Explorer requires Local Mode (Start_Cockpit_Studio.bat).', 'warn');
+          get().showToast('Opening folders in Explorer requires the Windows Desktop App.', 'warn');
         }
       } catch (err) {
         get().showToast(err instanceof Error ? err.message : 'Could not open folder.', 'warn');
