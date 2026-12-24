@@ -1,6 +1,6 @@
 [package]
 name = "sc-cockpit-studio"
-version = "1.0.0"
+version = "1.0.1"
 description = "Star Citizen 5.0 Universal Cockpit & Keybind Studio"
 authors = ["Star Citizen Cockpit Studio Contributors"]
 edition = "2021"

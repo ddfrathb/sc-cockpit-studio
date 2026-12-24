@@ -5,6 +5,12 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Optional SemVer override for installer build (e.g. 1.0.2; defaults to package.json version)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
@@ -32,6 +38,55 @@ jobs:
         with:
           workspaces: './src-tauri -> target'
 
+      - name: Sync version from tag/input
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          @'
+          const fs = require('fs');
+          const pkgPath = 'package.json';
+          const tauriConfPath = 'src-tauri/tauri.conf.json';
+          const cargoPath = 'src-tauri/Cargo.toml';
+
+          const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+          let raw = '';
+          if (process.env.REF_TYPE === 'tag' && /^v/i.test(process.env.REF_NAME || '')) {
+            raw = process.env.REF_NAME.replace(/^v/i, '');
+          } else if ((process.env.INPUT_VERSION || '').trim()) {
+            raw = process.env.INPUT_VERSION.trim().replace(/^v/i, '');
+          } else {
+            raw = pkg.version;
+          }
+
+          if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(raw)) {
+            console.error('Invalid SemVer version:', raw);
+            process.exit(1);
+          }
+
+          pkg.version = raw;
+          fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+
+          const tauriConf = JSON.parse(fs.readFileSync(tauriConfPath, 'utf8'));
+          tauriConf.version = raw;
+          fs.writeFileSync(tauriConfPath, JSON.stringify(tauriConf, null, 2) + '\n', 'utf8');
+
+          const cargo = fs.readFileSync(cargoPath, 'utf8');
+          const updatedCargo = cargo.replace(/^version\s*=\s*"[^"]+"/m, `version = "${raw}"`);
+          if (updatedCargo === cargo && !cargo.includes(`version = "${raw}"`)) {
+            console.error('Failed to update version in src-tauri/Cargo.toml');
+            process.exit(1);
+          }
+          fs.writeFileSync(cargoPath, updatedCargo, 'utf8');
+
+          if (process.env.GITHUB_ENV) {
+            fs.appendFileSync(process.env.GITHUB_ENV, `VITE_APP_VERSION=v${raw}\n`, 'utf8');
+          }
+          console.log(`Synced release version -> ${raw} (VITE_APP_VERSION=v${raw})`);
+          '@ | node -
+
       - name: Install frontend dependencies
         run: npm ci
 
@@ -47,16 +102,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Star Citizen Cockpit Studio ${{ github.ref_name }}'
+          tagName: v__VERSION__
+          releaseName: 'Star Citizen Cockpit Studio v__VERSION__'
           releaseBody: |
-            ## Star Citizen Cockpit Studio ${{ github.ref_name }}
+            ## Star Citizen Cockpit Studio v__VERSION__
 
             Native Windows installers (no Node.js required):
             - **NSIS Setup (`.exe`)** — recommended one-click user installer
             - **Windows Installer (`.msi`)** — standard MSI package
 
-            Auto-detects Star Citizen `LIVE` / `PTU` / `EPTU` / `HOTFIX` installations and creates automatic `.bak` backups before writing `Profiles/default/actionmaps.xml`.
+            Includes native Windows DirectInput 8 (128-button + exact SC axes + POV hats) live controller monitoring, auto-detection for Star Citizen `LIVE` / `PTU` / `EPTU` / `HOTFIX`, and automatic `.bak` backups before writing `Profiles/default/actionmaps.xml`.
           releaseDraft: false
           prerelease: false
 

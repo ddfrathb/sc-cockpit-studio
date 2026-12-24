@@ -57,6 +57,8 @@ export const SccsLogoSvg: React.FC<{ size?: number }> = ({ size = 34 }) => (
 
 export const AboutModal: React.FC = () => {
   const { aboutModalOpen, setAboutModalOpen, reopenOnboarding } = useCockpitStore();
+  const appVersion =
+    ((import.meta as unknown as { env?: { VITE_APP_VERSION?: string } }).env?.VITE_APP_VERSION) || 'v1.0.1';
 
   if (!aboutModalOpen) return null;
 
@@ -69,7 +71,7 @@ export const AboutModal: React.FC = () => {
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 17, fontWeight: 900 }}>Star Citizen Cockpit Studio — SCCS</span>
-                <span className="js-badge">v1.0.0</span>
+                <span className="js-badge">{appVersion}</span>
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 2 }}>
                 Universal Star Citizen 5.0 HOSAS, HOTAS, Panel, Pedals &amp; KB/M Keybind Studio
