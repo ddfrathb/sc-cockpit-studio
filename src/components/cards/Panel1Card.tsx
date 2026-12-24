@@ -1,30 +1,38 @@
 import React, { useMemo, useState } from 'react';
-import type { Binding, DeviceTemplate, RigSlot } from '../../types/cockpit';
+import type { Binding, DeviceControl, DeviceTemplate, RigSlot } from '../../types/cockpit';
 import { useCockpitStore } from '../../store/useCockpitStore';
 import { DeviceCardFrame } from './DeviceCardFrame';
 import { ControlNode } from './StickCard';
 
-const PANEL1_ZONES = [
+export interface Panel1Zone {
+  id: string;
+  title: string;
+  layout: 'row2' | 'row3' | 'toggles6' | 'encoders3';
+  fullWidth?: boolean;
+  controls: DeviceControl[];
+}
+
+export const PANEL1_ZONES: Panel1Zone[] = [
   {
     id: 't12',
-    title: 'Guarded Toggles (T1 / T2)',
+    title: 'Guarded Toggles (T1 / T2 — Lift Guard = Active)',
     layout: 'row2',
     controls: [
-      { ctrl: 'button13', label: 'T1 Up' },
-      { ctrl: 'button14', label: 'T1 Dn' },
-      { ctrl: 'button15', label: 'T2 Up' },
-      { ctrl: 'button16', label: 'T2 Dn' },
+      { ctrl: 'button14', label: '▲ T1 Up (Armed)' },
+      { ctrl: 'button16', label: '▲ T2 Up (Armed)' },
+      { ctrl: 'button13', label: '▼ T1 Safe' },
+      { ctrl: 'button15', label: '▼ T2 Safe' },
     ],
   },
   {
     id: 't34',
-    title: 'Upper Toggles (T3 / T4)',
+    title: 'Upper Rockers (T3 / T4)',
     layout: 'row2',
     controls: [
-      { ctrl: 'button17', label: 'T3 Up' },
-      { ctrl: 'button18', label: 'T3 Dn' },
-      { ctrl: 'button19', label: 'T4 Up' },
-      { ctrl: 'button20', label: 'T4 Dn' },
+      { ctrl: 'button17', label: '◀ T3 Left' },
+      { ctrl: 'button18', label: '▶ T3 Right' },
+      { ctrl: 'button19', label: '◀ T4 Left' },
+      { ctrl: 'button20', label: '▶ T4 Right' },
     ],
   },
   {
@@ -57,6 +65,7 @@ const PANEL1_ZONES = [
     id: 'dials',
     title: 'Analog Dials (A1 / A2)',
     layout: 'row2',
+    fullWidth: true,
     controls: [
       { ctrl: 'slider1', label: 'A1 Dial' },
       { ctrl: 'slider2', label: 'A2 Dial' },
@@ -64,28 +73,39 @@ const PANEL1_ZONES = [
   },
   {
     id: 't510',
-    title: 'Lower Toggles (T5–T7)',
-    layout: 'row3',
+    title: 'Lower Metal Toggles (T5–T10)',
+    layout: 'toggles6',
+    fullWidth: true,
     controls: [
-      { ctrl: 'button21', label: 'T5 Up' },
-      { ctrl: 'button22', label: 'T5 Dn' },
-      { ctrl: 'button23', label: 'T6 Up' },
-      { ctrl: 'button24', label: 'T6 Dn' },
-      { ctrl: 'button25', label: 'T7 Up' },
-      { ctrl: 'button26', label: 'T7 Dn' },
+      { ctrl: 'button22', label: '▲ T5 Up' },
+      { ctrl: 'button21', label: '▼ T5 Dn' },
+      { ctrl: 'button24', label: '▲ T6 Up' },
+      { ctrl: 'button23', label: '▼ T6 Dn' },
+      { ctrl: 'button26', label: '▲ T7 Up' },
+      { ctrl: 'button25', label: '▼ T7 Dn' },
+      { ctrl: 'button28', label: '▲ T8 Up' },
+      { ctrl: 'button27', label: '▼ T8 Dn' },
+      { ctrl: 'button30', label: '▲ T9 Up' },
+      { ctrl: 'button29', label: '▼ T9 Dn' },
+      { ctrl: 'button32', label: '▲ T10 Up' },
+      { ctrl: 'button31', label: '▼ T10 Dn' },
     ],
   },
   {
     id: 'enc',
-    title: 'Rotary Encoders (E1 / E2)',
-    layout: 'row3',
+    title: 'Bottom Rotary Encoders (E1–E3)',
+    layout: 'encoders3',
+    fullWidth: true,
     controls: [
-      { ctrl: 'button27', label: 'E1 Press' },
-      { ctrl: 'button28', label: 'E1 CCW' },
-      { ctrl: 'button29', label: 'E1 CW' },
-      { ctrl: 'button30', label: 'E2 Press' },
-      { ctrl: 'button31', label: 'E2 CCW' },
-      { ctrl: 'button32', label: 'E2 CW' },
+      { ctrl: 'button34', label: '↻ E1 CW' },
+      { ctrl: 'button35', label: '↺ E1 CCW' },
+      { ctrl: 'button33', label: '● E1 Press' },
+      { ctrl: 'button38', label: '↻ E2 CW' },
+      { ctrl: 'button37', label: '↺ E2 CCW' },
+      { ctrl: 'button36', label: '● E2 Press' },
+      { ctrl: 'button41', label: '↻ E3 CW' },
+      { ctrl: 'button40', label: '↺ E3 CCW' },
+      { ctrl: 'button39', label: '● E3 Press' },
     ],
   },
 ];
@@ -104,6 +124,60 @@ export const Panel1Card: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ 
     }
     return m;
   }, [bindings, slot.js]);
+
+  const renderZoneControls = (z: Panel1Zone) => {
+    if (z.layout === 'toggles6') {
+      // 2 rows × 3 metal toggle pairs (T5, T6, T7 on top row; T8, T9, T10 on bottom row)
+      const pairs: [DeviceControl, DeviceControl][] = [];
+      for (let i = 0; i < z.controls.length; i += 2) {
+        pairs.push([z.controls[i], z.controls[i + 1]]);
+      }
+      return (
+        <div className="ctrl-row3" style={{ gap: 6 }}>
+          {pairs.map(([up, dn]) => (
+            <div key={up.ctrl} className="ctrl-stack" style={{ gap: 4 }}>
+              <ControlNode js={slot.js} ctrl={up.ctrl} label={up.label} bindings={byCtrl.get(up.ctrl) || []} />
+              <ControlNode js={slot.js} ctrl={dn.ctrl} label={dn.label} bindings={byCtrl.get(dn.ctrl) || []} />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (z.layout === 'encoders3') {
+      // 3 rotary encoder columns (E1 | E2 | E3), each stacking CW / CCW / Press
+      const cols: DeviceControl[][] = [];
+      for (let i = 0; i < z.controls.length; i += 3) {
+        cols.push(z.controls.slice(i, i + 3));
+      }
+      return (
+        <div className="ctrl-row3" style={{ gap: 6 }}>
+          {cols.map((tri, idx) => (
+            <div key={idx} className="ctrl-stack" style={{ gap: 4 }}>
+              {tri.map((c) => (
+                <ControlNode key={c.ctrl} js={slot.js} ctrl={c.ctrl} label={c.label} bindings={byCtrl.get(c.ctrl) || []} />
+              ))}
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    return (
+      <div className={z.layout === 'row3' ? 'ctrl-row3' : 'ctrl-row2'}>
+        {z.controls.map((c) => (
+          <ControlNode
+            key={c.ctrl}
+            js={slot.js}
+            ctrl={c.ctrl}
+            label={c.label}
+            guardedLift={c.ctrl === 'button14' || c.ctrl === 'button16'}
+            bindings={byCtrl.get(c.ctrl) || []}
+          />
+        ))}
+      </div>
+    );
+  };
 
   return (
     <DeviceCardFrame
@@ -150,21 +224,12 @@ export const Panel1Card: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ 
               key={z.id}
               id={`p1-${slot.js}-${z.id}`}
               className={`ctrl-group ${hlZone === z.id ? 'group-hl' : ''}`}
+              style={z.fullWidth ? { gridColumn: '1 / -1' } : undefined}
               onMouseEnter={() => setHlZone(z.id)}
               onMouseLeave={() => setHlZone(null)}
             >
               <div className="ctrl-group-title">{z.title}</div>
-              <div className={z.layout === 'row3' ? 'ctrl-row3' : 'ctrl-row2'}>
-                {z.controls.map((c) => (
-                  <ControlNode
-                    key={c.ctrl}
-                    js={slot.js}
-                    ctrl={c.ctrl}
-                    label={c.label}
-                    bindings={byCtrl.get(c.ctrl) || []}
-                  />
-                ))}
-              </div>
+              {renderZoneControls(z)}
             </div>
           ))}
         </div>

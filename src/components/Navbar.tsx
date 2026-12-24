@@ -32,11 +32,23 @@ export const Navbar: React.FC = () => {
     selectInstallRoot,
     openGameFolder,
     quickSaveToLive,
+    rigSlots,
+    devices,
+    liveUsbEnabled,
+    liveUsbAutoSelect,
+    liveGamepads,
+    liveLastEvent,
+    liveGamepadOverrides,
+    setLiveUsbEnabled,
+    setLiveUsbAutoSelect,
+    setLiveGamepadOverride,
+    recalibrateLiveUsbAxes,
   } = useCockpitStore();
 
   const [profOpen, setProfOpen] = useState(false);
   const [layoutOpen, setLayoutOpen] = useState(false);
   const [localOpen, setLocalOpen] = useState(false);
+  const [usbOpen, setUsbOpen] = useState(false);
   const [quickSaving, setQuickSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -45,6 +57,7 @@ export const Navbar: React.FC = () => {
     setProfOpen(false);
     setLayoutOpen(false);
     setLocalOpen(false);
+    setUsbOpen(false);
   };
 
   return (
@@ -375,6 +388,152 @@ export const Navbar: React.FC = () => {
                   ✨ Open Layout Wizard
                 </button>
               </div>
+            </div>
+          )}
+        </div>
+
+        {/* Live USB Controller / Gamepad Monitor */}
+        <div className="pop-wrap">
+          <button
+            className={`btn ${liveUsbEnabled ? 'btn-active' : ''}`}
+            style={
+              liveUsbEnabled
+                ? { borderColor: '#34d399', background: 'rgba(16, 185, 129, 0.18)', color: '#a7f3d0' }
+                : undefined
+            }
+            onClick={() => {
+              const next = !usbOpen;
+              closeAllMenus();
+              setUsbOpen(next);
+              if (next && !liveUsbEnabled) {
+                setLiveUsbEnabled(true);
+              }
+            }}
+            title="Live USB Controller Input Monitor — press any stick or panel switch to light it up live"
+          >
+            {liveUsbEnabled && <span className="mode-dot" />}
+            <span>🎮 Live USB{liveUsbEnabled ? ` (${liveGamepads.length})` : ''}</span>
+          </button>
+
+          {usbOpen && (
+            <div className="popover" style={{ minWidth: 340 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#6ee7b7', textTransform: 'uppercase' }}>
+                  🎮 Live USB Controller Monitor
+                </span>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  {liveUsbEnabled && (
+                    <button
+                      className="btn btn-sm"
+                      onClick={recalibrateLiveUsbAxes}
+                      title="Recalibrate resting positions for throttles, dials, and pedals"
+                    >
+                      🎯 Zero Axes
+                    </button>
+                  )}
+                  <button
+                    className={`btn btn-sm ${liveUsbEnabled ? 'btn-danger' : 'btn-green'}`}
+                    onClick={() => setLiveUsbEnabled(!liveUsbEnabled)}
+                  >
+                    {liveUsbEnabled ? 'Pause' : 'Start'}
+                  </button>
+                </div>
+              </div>
+
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  fontSize: 11.5,
+                  cursor: 'pointer',
+                  marginBottom: 8,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={liveUsbAutoSelect}
+                  onChange={(e) => setLiveUsbAutoSelect(e.target.checked)}
+                />
+                <span>
+                  <b>Auto-Select on Press</b> (opens Selection HUD / Editor for pressed switch)
+                </span>
+              </label>
+
+              {/* Last Pressed Readout */}
+              <div className="console-cmd-box" style={{ marginBottom: 8, fontSize: 11 }}>
+                {liveLastEvent ? (
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {liveLastEvent.rawLabel} → <b>{liveLastEvent.key}</b>
+                  </span>
+                ) : (
+                  <span style={{ color: 'var(--muted)' }}>
+                    Press any physical button, toggle, or pedal…
+                  </span>
+                )}
+              </div>
+
+              {/* Connected Gamepads & Slot Override */}
+              <div style={{ fontSize: 10.5, fontWeight: 700, color: '#94a3b8', marginBottom: 4 }}>
+                DETECTED USB CONTROLLERS ({liveGamepads.length})
+              </div>
+              {liveGamepads.length === 0 ? (
+                <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.4 }}>
+                  No USB controllers awake yet. Press any button on a stick, throttle, or panel to wake browser/WebView2 Gamepad detection.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 220, overflowY: 'auto' }}>
+                  {liveGamepads.map((gp) => (
+                    <div
+                      key={gp.index}
+                      style={{
+                        padding: '6px 8px',
+                        borderRadius: 8,
+                        background: 'rgba(15, 23, 42, 0.88)',
+                        border: '1px solid rgba(56, 189, 248, 0.2)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: 11,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                          title={gp.id}
+                        >
+                          #{gp.index + 1} {gp.matchedName || gp.id}
+                        </div>
+                        <div style={{ fontSize: 9.5, color: 'var(--muted)' }}>
+                          {gp.buttonCount} btns • {gp.axisCount} axes
+                        </div>
+                      </div>
+                      <select
+                        className="select"
+                        style={{ padding: '2px 5px', fontSize: 10.5, flexShrink: 0 }}
+                        value={liveGamepadOverrides[gp.index] ?? ''}
+                        onChange={(e) => setLiveGamepadOverride(gp.index, e.target.value)}
+                        title="Override which Star Citizen js slot this USB controller highlights"
+                      >
+                        <option value="">Auto ({gp.matchedJs || 'unmatched'})</option>
+                        {rigSlots
+                          .filter((sl) => /^js\d+$/i.test(sl.js))
+                          .map((sl) => (
+                            <option key={sl.js} value={sl.js}>
+                              {sl.js} — {devices[sl.templateId]?.shortName || sl.templateId}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>

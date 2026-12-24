@@ -37,6 +37,12 @@ import {
   type OpenFolderTarget,
   type ScannedGameXml,
 } from '../core/fsAdapter';
+import {
+  createGamepadMonitor,
+  type ConnectedGamepadInfo,
+  type GamepadMonitorHandle,
+  type LiveInputEvent,
+} from '../core/gamepadMonitor';
 
 const DEVICES = devicesJson as unknown as Record<string, DeviceTemplate>;
 const CATALOG = catalogJson as unknown as CatalogAction[];
@@ -183,6 +189,14 @@ export interface CockpitState {
   availableChannels: GameChannel[];
   activeChannel: GameChannel;
 
+  // Live USB Controller / Gamepad Monitor
+  liveUsbEnabled: boolean;
+  liveUsbAutoSelect: boolean;
+  liveActiveKeys: string[];
+  liveGamepads: ConnectedGamepadInfo[];
+  liveLastEvent: LiveInputEvent | null;
+  liveGamepadOverrides: Record<number, string>;
+
   // Desk Layout & Focus Mode
   layoutMode: LayoutMode;
   cardLayouts: Record<string, CardLayout>;
@@ -297,11 +311,19 @@ export interface CockpitState {
   setKbModifierFilter: (mod: string) => void;
   setKbModeFilter: (mode: string) => void;
   toggleLabelDensity: () => void;
+
+  // Live USB Monitor actions
+  setLiveUsbEnabled: (enabled: boolean) => void;
+  setLiveUsbAutoSelect: (autoSelect: boolean) => void;
+  setLiveGamepadOverride: (gamepadIndex: number, jsSlot: string) => void;
+  recalibrateLiveUsbAxes: () => void;
 }
 
 const initialProfiles = buildStarterManagedList();
 const defaultProfile = initialProfiles.find((p) => p.id === startersJson.defaultProfileId) || initialProfiles[0];
 let startupRan = false;
+let gamepadMonitorHandle: GamepadMonitorHandle | null = null;
+let lastAutoSelectedEventTs = 0;
 
 export const useCockpitStore = create<CockpitState>((set, get) => {
   const pushHistory = (desc: string, type: ChangeLogEntry['type'], detail?: string) => {
@@ -376,6 +398,13 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     discoveredInstalls: [],
     availableChannels: ['LIVE'],
     activeChannel: 'LIVE',
+
+    liveUsbEnabled: false,
+    liveUsbAutoSelect: true,
+    liveActiveKeys: [],
+    liveGamepads: [],
+    liveLastEvent: null,
+    liveGamepadOverrides: {},
 
     layoutMode: 'physical',
     cardLayouts: computePhysicalDeskLayout(defaultProfile.rigSlots, DEVICES),
@@ -1282,5 +1311,76 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     setKbModifierFilter: (mod) => set({ kbModifierFilter: mod }),
     setKbModeFilter: (mode) => set({ kbModeFilter: mode }),
     toggleLabelDensity: () => set((s) => ({ labelDensity: s.labelDensity === 'compact' ? 'full' : 'compact' })),
+
+    setLiveUsbEnabled: (enabled) => {
+      if (enabled) {
+        if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+          get().showToast('Web Gamepad API is not supported in this browser.', 'warn');
+          return;
+        }
+        const s = get();
+        if (!gamepadMonitorHandle) {
+          gamepadMonitorHandle = createGamepadMonitor({
+            rigSlots: s.rigSlots,
+            devices: s.devices,
+            manualOverrides: s.liveGamepadOverrides,
+            onStateChange: (gmState) => {
+              const cur = get();
+              const nextPatch: Partial<CockpitState> = {
+                liveActiveKeys: gmState.activeKeys,
+                liveGamepads: gmState.gamepads,
+                liveLastEvent: gmState.lastEvent,
+              };
+              if (
+                cur.liveUsbAutoSelect &&
+                gmState.lastEvent &&
+                gmState.lastEvent.ts !== lastAutoSelectedEventTs
+              ) {
+                lastAutoSelectedEventTs = gmState.lastEvent.ts;
+                nextPatch.selectedKey = gmState.lastEvent.key;
+              }
+              set(nextPatch);
+            },
+          });
+        } else {
+          gamepadMonitorHandle.updateRig(s.rigSlots, s.devices, s.liveGamepadOverrides);
+        }
+        gamepadMonitorHandle.start();
+        set({ liveUsbEnabled: true });
+        get().showToast('🎮 Live USB Input Monitor active — press any stick or panel switch!', 'success');
+      } else {
+        gamepadMonitorHandle?.stop();
+        set({ liveUsbEnabled: false, liveActiveKeys: [] });
+        get().showToast('Live USB Input Monitor paused', 'info');
+      }
+    },
+
+    setLiveUsbAutoSelect: (autoSelect) => set({ liveUsbAutoSelect: autoSelect }),
+
+    setLiveGamepadOverride: (gamepadIndex, jsSlot) => {
+      const s = get();
+      const nextOverrides = { ...s.liveGamepadOverrides };
+      if (!jsSlot) {
+        delete nextOverrides[gamepadIndex];
+      } else {
+        nextOverrides[gamepadIndex] = jsSlot;
+      }
+      set({ liveGamepadOverrides: nextOverrides });
+      gamepadMonitorHandle?.updateRig(s.rigSlots, s.devices, nextOverrides);
+      gamepadMonitorHandle?.pollOnce();
+    },
+
+    recalibrateLiveUsbAxes: () => {
+      if (!gamepadMonitorHandle) return;
+      gamepadMonitorHandle.recalibrateAxes();
+      get().showToast('🎯 Recalibrated resting USB axis baselines', 'info');
+    },
   };
+});
+
+// Keep active Live USB monitor synced whenever rigSlots change
+useCockpitStore.subscribe((state, prev) => {
+  if (state.rigSlots !== prev.rigSlots && gamepadMonitorHandle) {
+    gamepadMonitorHandle.updateRig(state.rigSlots, state.devices, state.liveGamepadOverrides);
+  }
 });

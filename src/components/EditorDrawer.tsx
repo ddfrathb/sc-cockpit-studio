@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { getCachedConflicts, useCockpitStore } from '../store/useCockpitStore';
 import { G502X_SVG } from '../core/g502xSvg';
 import { UNBIND_CTRL, getConflictsForControl } from '../core/scXml';
+import { PANEL1_ZONES } from './cards/Panel1Card';
 import type { ActivationMode, DeviceControl, DeviceGroup, DeviceTemplate } from '../types/cockpit';
 
 function findControlCluster(
@@ -9,6 +10,13 @@ function findControlCluster(
   ctrl: string
 ): { id: string; title: string; controls: DeviceControl[] } | null {
   if (!tmpl) return null;
+  if (tmpl.kind === 'panel1') {
+    for (const z of PANEL1_ZONES) {
+      if (z.controls.some((c) => c.ctrl === ctrl)) {
+        return { id: z.id, title: z.title, controls: z.controls };
+      }
+    }
+  }
   for (const g of [...(tmpl.outerGroups || []), ...(tmpl.innerGroups || [])]) {
     if (g.controls.some((c) => c.ctrl === ctrl)) return g;
   }
@@ -98,6 +106,13 @@ export const EditorDrawer: React.FC = () => {
     if (pin?.ctrl) {
       selectControl(js, pin.ctrl, true);
       return;
+    }
+    if (tmpl?.kind === 'panel1') {
+      const zone = PANEL1_ZONES.find((z) => z.id === (pin?.groupId || pinId));
+      if (zone && zone.controls.length > 0) {
+        selectControl(js, zone.controls[0].ctrl, true);
+        return;
+      }
     }
     const g: DeviceGroup | undefined = [...(tmpl?.outerGroups || []), ...(tmpl?.innerGroups || [])].find(
       (x) => x.id === (pin?.groupId || pinId)

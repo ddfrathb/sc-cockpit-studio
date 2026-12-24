@@ -31,8 +31,9 @@ export const ControlNode: React.FC<{
   ctrl: string;
   label: string;
   bindings: Binding[];
+  guardedLift?: boolean;
   onHover?: (on: boolean) => void;
-}> = ({ js, ctrl, label, bindings, onHover }) => {
+}> = ({ js, ctrl, label, bindings, guardedLift, onHover }) => {
   const {
     bindings: allBindings,
     selectedKey,
@@ -45,6 +46,7 @@ export const ControlNode: React.FC<{
   } = useCockpitStore();
 
   const key = `${js}_${ctrl}`;
+  const isLivePressed = useCockpitStore((s) => s.liveActiveKeys.includes(key));
   const isSelected = selectedKey === key;
   const q = searchQuery.trim().toLowerCase();
   const [hoverAnchor, setHoverAnchor] = useState<TooltipAnchorRect | null>(null);
@@ -78,8 +80,10 @@ export const ControlNode: React.FC<{
   const cls = [
     'node',
     bindings.length === 0 ? 'unbound' : '',
+    guardedLift ? 'guarded-lift' : '',
     hasConflict ? 'conflict' : '',
     isSelected ? 'selected' : '',
+    isLivePressed ? 'live-pressed' : '',
     matched ? 'matched' : '',
     dimmed ? 'dimmed' : '',
   ]
@@ -118,6 +122,7 @@ export const ControlNode: React.FC<{
         <div className="node-top">
           <span>{label}</span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+            {guardedLift && <span className="guarded-tag">GUARD</span>}
             {hasConflict && <span className="conflict-badge">⚠️</span>}
             {isGhub ? (
               <span className="ghub-tag">G HUB</span>
