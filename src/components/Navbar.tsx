@@ -630,7 +630,10 @@ export const Navbar: React.FC = () => {
                   onChange={(e) => setLiveUsbAutoSelect(e.target.checked)}
                 />
                 <span>
-                  <b>Auto-Select on Press</b> (opens Selection HUD / Editor for pressed switch)
+                  <b>Auto-Select on Press</b>{' '}
+                  <span style={{ color: 'var(--muted)', fontSize: 10.5 }}>
+                    (pauses while Binding Drawer is open; ignores LMB/RMB/Scroll)
+                  </span>
                 </span>
               </label>
 

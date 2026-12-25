@@ -104,8 +104,8 @@ export const PANEL1_ZONES: Panel1Zone[] = [
     column: 'right',
     layout: 'encoders3',
     controls: [
-      { ctrl: 'button34', label: '↻ E1 CW' },
-      { ctrl: 'button35', label: '↺ E1 CCW' },
+      { ctrl: 'button35', label: '↻ E1 CW' },
+      { ctrl: 'button34', label: '↺ E1 CCW' },
       { ctrl: 'button33', label: '● E1 Press' },
       { ctrl: 'button38', label: '↻ E2 CW' },
       { ctrl: 'button37', label: '↺ E2 CCW' },

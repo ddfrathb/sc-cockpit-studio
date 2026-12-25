@@ -1887,6 +1887,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
               };
               if (
                 !lt &&
+                !cur.editorOpen &&
                 cur.liveUsbAutoSelect &&
                 gmState.lastEvent &&
                 gmState.lastEvent.ts !== lastAutoSelectedEventTs
@@ -1974,10 +1975,13 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         gamepadIndex: -1,
         ts: now,
       };
+      const isUiNavMouse =
+        js === 'mouse1' &&
+        (ctrl === 'mouse1' || ctrl === 'mouse2' || ctrl === 'mwheel_up' || ctrl === 'mwheel_down');
       set((cur) => ({
         liveKbmActiveKeys: cur.liveKbmActiveKeys.includes(key) ? cur.liveKbmActiveKeys : [...cur.liveKbmActiveKeys, key],
         liveLastEvent: ev,
-        ...(!skipAutoSelect && cur.liveUsbAutoSelect ? { selectedKey: key } : {}),
+        ...(!skipAutoSelect && !isUiNavMouse && !cur.editorOpen && cur.liveUsbAutoSelect ? { selectedKey: key } : {}),
       }));
     },
 
