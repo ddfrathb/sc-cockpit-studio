@@ -6732,6 +6732,30 @@
       "mode": "Turret",
       "note": "",
       "isDefault": true
+    },
+    {
+      "js": "mouse1",
+      "ctrl": "mouse1",
+      "rawCtrl": "mouse1",
+      "actionMap": "spaceship_movement",
+      "action": "v_toggle_jump_request",
+      "name": "Jump Gate Request",
+      "category": "Flight",
+      "mode": "Quantum",
+      "note": "",
+      "isDefault": true
+    },
+    {
+      "js": "mouse1",
+      "ctrl": "mouse1",
+      "rawCtrl": "mouse1",
+      "actionMap": "spaceship_quantum",
+      "action": "v_toggle_qdrive_engagement",
+      "name": "Engage Quantum Jump",
+      "category": "Flight",
+      "mode": "Quantum",
+      "note": "",
+      "isDefault": true
     }
   ],
   "defaultProfileId": "pvp_virpil_full"
