@@ -172,7 +172,7 @@ function personalPresetToProfile(p: StoredPersonalPreset): ManagedXmlProfile {
     relPath: `Saved Preset (Local • ${p.savedAt})`,
     sourceType: 'imported',
     rigSlots: structuredClone(p.rigSlots),
-    bindings: structuredClone(p.bindings),
+    bindings: mergeWithDefaultKbm(structuredClone(p.bindings)),
     dirty: false,
   };
 }
@@ -250,6 +250,11 @@ interface OriginalSnapshot {
 }
 
 function mergeWithDefaultKbm(bindings: Binding[]): Binding[] {
+  const unboundActions = new Set(
+    bindings
+      .filter((b) => b.unbind && (b.js === 'kb1' || b.js === 'mouse1'))
+      .map((b) => `${b.js}::${b.actionMap}::${b.action}`)
+  );
   const existingKeys = new Set(
     bindings
       .filter((b) => b.js === 'kb1' || b.js === 'mouse1')
@@ -257,6 +262,7 @@ function mergeWithDefaultKbm(bindings: Binding[]): Binding[] {
   );
   const out = bindings.map((b) => ({ ...b }));
   for (const d of DEFAULT_KBM) {
+    if (unboundActions.has(`${d.js}::${d.actionMap}::${d.action}`)) continue;
     const k = `${d.js}_${d.rawCtrl || d.ctrl}_${d.actionMap}_${d.action}`;
     if (!existingKeys.has(k)) {
       existingKeys.add(k);
@@ -548,7 +554,9 @@ const persistedSnap = typeof window !== 'undefined' ? loadPersistedSnapshot() : 
 const initialActiveProfile =
   (persistedSnap && initialProfiles.find((p) => p.id === persistedSnap.activeProfileId)) || defaultProfile;
 const initialRigSlots = persistedSnap ? structuredClone(persistedSnap.rigSlots) : structuredClone(defaultProfile.rigSlots);
-const initialBindings = persistedSnap ? structuredClone(persistedSnap.bindings) : structuredClone(defaultProfile.bindings);
+const initialBindings = persistedSnap
+  ? mergeWithDefaultKbm(structuredClone(persistedSnap.bindings))
+  : structuredClone(defaultProfile.bindings);
 const initialLayoutMode: LayoutMode = persistedSnap ? persistedSnap.layoutMode : 'physical';
 const initialCardLayouts: Record<string, CardLayout> = persistedSnap
   ? structuredClone(persistedSnap.cardLayouts)
@@ -1178,7 +1186,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
           sourceType: 'imported',
           channel: parsed.profile?.channel,
           rigSlots: structuredClone(parsed.rigSlots),
-          bindings: structuredClone(parsed.bindings),
+          bindings: mergeWithDefaultKbm(structuredClone(parsed.bindings)),
           dirty: false,
         };
         if (parsed.learnedControls && typeof parsed.learnedControls === 'object' && !Array.isArray(parsed.learnedControls)) {
