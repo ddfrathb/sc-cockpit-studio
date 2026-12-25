@@ -673,6 +673,42 @@ fn open_sc_folder(
     Ok(target_str)
 }
 
+const ALLOWED_EXTERNAL_URL_PREFIX: &str = "https://github.com/ddfrathb/sc-cockpit-studio/";
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with(ALLOWED_EXTERNAL_URL_PREFIX) {
+        return Err(
+            "Blocked external URL: only official GitHub release URLs are permitted.".to_string(),
+        );
+    }
+    if trimmed.chars().any(|c| {
+        c.is_whitespace()
+            || matches!(
+                c,
+                '&' | '|' | ';' | '<' | '>' | '"' | '\'' | '^' | '%' | '`' | '\0'
+            )
+    }) {
+        return Err("Blocked external URL: contains disallowed characters.".to_string());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        Command::new("cmd")
+            .args(["/C", "start", "", trimmed])
+            .spawn()
+            .map_err(|e| format!("Failed to open browser for '{trimmed}': {e}"))?;
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = trimmed;
+        Err("Opening external URLs natively is only supported on Windows.".to_string())
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -686,6 +722,7 @@ pub fn run() {
             save_mapping_export,
             delete_mapping_export,
             open_sc_folder,
+            open_external_url,
             dinput::poll_native_directinput,
             dinput::refresh_native_directinput,
         ])

@@ -51,6 +51,8 @@ export const Navbar: React.FC = () => {
     setLiveGamepadOverride,
     recalibrateLiveUsbAxes,
     refreshLiveUsbDevices,
+    updateInfo,
+    openExternalReleaseUrl,
   } = useCockpitStore();
 
   const [profOpen, setProfOpen] = useState(false);
@@ -791,6 +793,17 @@ export const Navbar: React.FC = () => {
         >
           🖨️
         </button>
+
+        {/* Update Available Pill (GitHub Releases) */}
+        {updateInfo?.updateAvailable && (
+          <button
+            className="btn btn-amber btn-sm"
+            onClick={() => void openExternalReleaseUrl(updateInfo.installerUrl || updateInfo.releaseUrl)}
+            title="Download the latest Windows installer from GitHub Releases"
+          >
+            ⬆ Update {updateInfo.latestVersion}
+          </button>
+        )}
 
         {/* One-Click Save to LIVE when Local Mode is connected */}
         {localBridgeAvailable && connectedFolderName && (

@@ -50,6 +50,7 @@ import {
   serializeDeviceMap,
   type SccsDeviceMap,
 } from '../core/deviceMap';
+import { checkForAppUpdate, type UpdateCheckResult } from '../core/updateChecker';
 
 const DEVICES = devicesJson as unknown as Record<string, DeviceTemplate>;
 const CATALOG = catalogJson as unknown as CatalogAction[];
@@ -396,6 +397,10 @@ export interface CockpitState {
   learningTarget: LearningTarget | null;
   pendingDeviceMapImport: SccsDeviceMap | null;
 
+  // Lightweight GitHub Releases update check
+  updateInfo: UpdateCheckResult | null;
+  checkingUpdate: boolean;
+
   // Desk Layout & Focus Mode
   layoutMode: LayoutMode;
   cardLayouts: Record<string, CardLayout>;
@@ -542,6 +547,10 @@ export interface CockpitState {
   importDeviceMapText: (fileName: string, jsonText: string) => boolean;
   confirmDeviceMapImport: (mode: 'merge' | 'replace') => void;
   cancelDeviceMapImport: () => void;
+
+  // In-app update check actions
+  checkForUpdates: (silent?: boolean) => Promise<void>;
+  openExternalReleaseUrl: (url: string) => Promise<void>;
 }
 
 const initialPersonalPresets = typeof window !== 'undefined' ? loadPersonalPresets() : [];
@@ -686,6 +695,9 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     seenLiveKeys: {},
     learningTarget: null,
     pendingDeviceMapImport: null,
+
+    updateInfo: null,
+    checkingUpdate: false,
 
     layoutMode: initialLayoutMode,
     cardLayouts: initialCardLayouts,
@@ -2194,6 +2206,50 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     },
 
     cancelDeviceMapImport: () => set({ pendingDeviceMapImport: null }),
+
+    checkForUpdates: async (silent = false) => {
+      if (get().checkingUpdate) return;
+      set({ checkingUpdate: true });
+      try {
+        const currentVersion =
+          ((import.meta as unknown as { env?: { VITE_APP_VERSION?: string } }).env?.VITE_APP_VERSION) || 'v1.0.12';
+        const res = await checkForAppUpdate(currentVersion);
+        set({ updateInfo: res, checkingUpdate: false });
+        if (!silent) {
+          if (!res) {
+            get().showToast('Could not reach GitHub Releases (offline or rate-limited).', 'warn');
+          } else if (res.updateAvailable) {
+            get().showToast(`⬆ Update ${res.latestVersion} is available!`, 'success');
+          } else {
+            get().showToast(`✓ You are up to date (${res.currentVersion}).`, 'success');
+          }
+        }
+      } catch {
+        set({ checkingUpdate: false });
+        if (!silent) {
+          get().showToast('Could not check for updates right now.', 'warn');
+        }
+      }
+    },
+
+    openExternalReleaseUrl: async (url) => {
+      const tauriInvoke =
+        typeof window !== 'undefined'
+          ? (window as unknown as { __TAURI__?: { core?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } } })
+              .__TAURI__?.core?.invoke
+          : undefined;
+      if (tauriInvoke) {
+        try {
+          await tauriInvoke('open_external_url', { url });
+          return;
+        } catch {
+          // fall through to window.open
+        }
+      }
+      if (typeof window !== 'undefined') {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    },
   };
 });
 

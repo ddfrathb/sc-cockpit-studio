@@ -93,6 +93,7 @@ export const App: React.FC = () => {
     learningTarget,
     cancelLearnControl,
     initAppStartup,
+    checkForUpdates,
     importXmlText,
     importDeviceMapText,
     pendingDeviceMapImport,
@@ -113,10 +114,16 @@ export const App: React.FC = () => {
   const [fileDropActive, setFileDropActive] = useState(false);
   const dragDepthRef = useRef(0);
 
-  // Auto-load #share=... & auto-detect Local Companion Bridge on startup
+  // Auto-load #share=... & auto-detect Desktop App SC install on startup
   useEffect(() => {
     void initAppStartup();
-  }, [initAppStartup]);
+    const isTauriApp =
+      typeof window !== 'undefined' &&
+      Boolean((window as unknown as { __TAURI__?: { core?: { invoke?: unknown } } }).__TAURI__?.core?.invoke);
+    if (isTauriApp) {
+      void checkForUpdates(true);
+    }
+  }, [initAppStartup, checkForUpdates]);
 
   // Listen for live #share=... URL hash changes
   useEffect(() => {
