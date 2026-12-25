@@ -102,6 +102,15 @@ The native Tauri v2 Windows `.exe` (NSIS) and `.msi` installers are built automa
 
 ---
 
+## For Contributors & AI Agents
+
+Want to add a new joystick/throttle/panel, submit a verified `.sccs-devicemap.json`, or integrate with SCCS using an AI coding agent?
+
+- **[`AGENTS.md`](./AGENTS.md)** — Universal AI agent entrypoint (architecture map, XML invariants, DirectInput 8 vs Web Gamepad, verification & release commands)
+- **[`CONTRIBUTING.md`](./CONTRIBUTING.md)** — Human & AI contributor workflow, PR checklist, and `.sccs-devicemap.json` submission guide
+- **[`docs/ADDING_HARDWARE.md`](./docs/ADDING_HARDWARE.md)** — Step-by-step schema, pin coordinates, `verified: false` / Learn mode, and canonical ergonomic `role` table
+- **[`docs/SC_XML_SPEC.md`](./docs/SC_XML_SPEC.md)** — Technical reference for Star Citizen 5.0 XML structure, curve preservation, `activationMode`, explicit unbinds, and `pp_resortdevices`
+
 ## Architecture Notes
 
 - **Hybrid Filesystem Layer (`src/core/fsAdapter.ts`):** All disk I/O flows through a single `FsAdapter` interface that automatically selects `TauriFsAdapter` (native Windows `.exe`/`.msi` via `window.__TAURI__.core.invoke`) or `BrowserFsAdapter` (File System Access API + download fallback on the web).
