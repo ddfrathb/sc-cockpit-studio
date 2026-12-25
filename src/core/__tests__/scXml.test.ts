@@ -485,7 +485,7 @@ describe('Star Citizen 5.0 DOM-preserving XML engine', () => {
 
     const js1Conflicts = getConflictsForControl(conflicts, 'js1', 'button3');
     expect(js1Conflicts.length).toBe(1);
-    expect(js1Conflicts[0].severity).toBe('error');
+    expect(js1Conflicts[0].severity).toBe('warning');
     expect(js1Conflicts[0].bindings.map((b) => b.action).sort()).toEqual(['v_afterburner', 'v_space_brake']);
 
     const js2Conflicts = getConflictsForControl(conflicts, 'js2', 'button5');
@@ -595,6 +595,72 @@ describe('Star Citizen 5.0 DOM-preserving XML engine', () => {
     expect(m2.map((b) => b.actionMap)).toEqual(['player']);
   });
 
+  it('exports and round-trips multiple distinct actions bound to the same physical input (same-mode and cross-mode)', () => {
+    const multiBinds: Binding[] = [
+      {
+        js: 'js1',
+        ctrl: 'button3',
+        rawCtrl: 'button3',
+        actionMap: 'spaceship_movement',
+        action: 'v_afterburner',
+        name: 'Boost / Afterburner',
+        category: 'Flight',
+        mode: 'Flight',
+      },
+      {
+        js: 'js1',
+        ctrl: 'button3',
+        rawCtrl: 'button3',
+        actionMap: 'spaceship_movement',
+        action: 'v_ifcs_vector_decoupling_toggle',
+        name: 'Decoupled Mode Toggle',
+        category: 'Flight',
+        mode: 'Flight',
+      },
+      {
+        js: 'js1',
+        ctrl: 'button3',
+        rawCtrl: 'button3',
+        actionMap: 'spaceship_mining',
+        action: 'v_toggle_mining_laser_fire',
+        name: 'Fire Mining Laser',
+        category: 'Mining',
+        mode: 'Mining',
+      },
+    ];
+    const slots: RigSlot[] = [{ js: 'js1', templateId: 'vkb_evo_sce_l' }];
+
+    const xml = patchScXml(multiBinds, slots, DEVICES, {
+      target: 'mapping_export',
+      profileName: 'MultiBind_Test',
+      includeKbmCustom: false,
+    });
+
+    // All 3 distinct actions on js1_button3 must be exported verbatim
+    expect((xml.match(/input="js1_button3"/g) || []).length).toBe(3);
+    expect(xml).toContain('action name="v_afterburner"');
+    expect(xml).toContain('action name="v_ifcs_vector_decoupling_toggle"');
+    expect(xml).toContain('action name="v_toggle_mining_laser_fire"');
+
+    // Round-trip through parseScXml preserves all 3 bindings
+    const reparsed = parseScXml(xml, DEVICES, CATALOG, [], false);
+    const onBtn3 = reparsed.bindings.filter((b) => b.js === 'js1' && b.ctrl === 'button3');
+    expect(onBtn3.map((b) => b.action).sort()).toEqual([
+      'v_afterburner',
+      'v_ifcs_vector_decoupling_toggle',
+      'v_toggle_mining_laser_fire',
+    ]);
+
+    // Same-mode overlap is a non-blocking warning; cross-mode Mining action is not flagged
+    const conflicts = detectBindingConflicts(reparsed.bindings);
+    expect(conflicts.length).toBe(1);
+    expect(conflicts[0].severity).toBe('warning');
+    expect(conflicts[0].bindings.map((b) => b.action).sort()).toEqual([
+      'v_afterburner',
+      'v_ifcs_vector_decoupling_toggle',
+    ]);
+  });
+
   it('validates active file safety, duplicates, and conflicts', () => {
     const issues = validateScExport(
       [
@@ -608,6 +674,6 @@ describe('Star Citizen 5.0 DOM-preserving XML engine', () => {
     );
     expect(issues.some((i) => i.message.includes('profileName="default"'))).toBe(true);
     expect(issues.some((i) => i.message.includes('duplicate'))).toBe(true);
-    expect(issues.some((i) => i.message.includes('conflict'))).toBe(true);
+    expect(issues.some((i) => i.message.includes('overlap'))).toBe(true);
   });
 });

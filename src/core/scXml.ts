@@ -857,7 +857,7 @@ export function detectBindingConflicts(
       const list = Array.from(grp.items);
       const displayMode = list.find((x) => x.mode.toLowerCase() === modeKey)?.mode || list[0].mode || 'General';
       const actionNames = list.map((x) => x.name).join(' & ');
-      const severity: 'error' | 'warning' = grp.sameActionMap ? 'error' : 'warning';
+      const severity: 'warning' = 'warning';
       const reason = grp.exactDupe
         ? `Duplicate binding on ${bucket.input} (${bucket.activationLabel}): ${actionNames}`
         : `Multiple ${displayMode} actions share ${bucket.input} (${bucket.activationLabel}): ${actionNames}`;
@@ -948,11 +948,10 @@ export function validateScExport(
   }
 
   const conflicts = detectBindingConflicts(bindings);
-  const errorConflicts = conflicts.filter((c) => c.severity === 'error');
-  if (errorConflicts.length > 0) {
+  if (conflicts.length > 0) {
     issues.push({
       level: 'warning',
-      message: `${errorConflicts.length} same-mode input conflict(s) detected — review highlighted buttons before flying.`,
+      message: `${conflicts.length} same-mode input overlap(s) detected — allowed, review highlighted buttons before flying.`,
     });
   }
 

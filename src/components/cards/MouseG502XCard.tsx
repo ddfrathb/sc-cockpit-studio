@@ -31,7 +31,7 @@ const GENERIC_MOUSE_SVG = `<svg viewBox="0 0 180 280" xmlns="http://www.w3.org/2
 </svg>`;
 
 export const MouseG502XCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> = ({ slot, tmpl }) => {
-  const { bindings, selectedKey, kbModeFilter, setKbModeFilter } = useCockpitStore();
+  const { bindings, selectedKey, kbModeFilter, setKbModeFilter, liveKbmActiveKeys } = useCockpitStore();
   const [hlGroup, setHlGroup] = useState<string | null>(null);
 
   const byCtrl = useMemo(() => {
@@ -67,11 +67,12 @@ export const MouseG502XCard: React.FC<{ slot: RigSlot; tmpl: DeviceTemplate }> =
           {(tmpl.pins || []).map((p) => {
             const grp = groups.find((g) => g.id === (p.groupId || p.id));
             const hasSel = Boolean(grp?.controls.some((c) => selectedKey === `${slot.js}_${c.ctrl}`));
-            const isAct = hasSel || hlGroup === (p.groupId || p.id);
+            const hasLive = Boolean(grp?.controls.some((c) => liveKbmActiveKeys.includes(`${slot.js}_${c.ctrl}`)));
+            const isAct = hasSel || hasLive || hlGroup === (p.groupId || p.id);
             return (
               <div
                 key={p.id}
-                className={`hotspot ${isAct ? 'active-pin' : ''}`}
+                className={`hotspot ${hasLive ? 'pulse-pin' : isAct ? 'active-pin' : ''}`}
                 style={{ left: `${p.x}%`, top: `${p.y}%` }}
                 onMouseEnter={() => setHlGroup(p.groupId || p.id)}
                 onMouseLeave={() => setHlGroup(null)}

@@ -49,6 +49,24 @@ const ACTIVATION_OPTIONS: { id: ActivationMode; label: string }[] = [
   { id: 'double_tap', label: '2× Tap' },
 ];
 
+const MODIFIER_OPTIONS: { id: string; label: string; color: string }[] = [
+  { id: '', label: 'Base', color: '#38bdf8' },
+  { id: 'lalt', label: 'L-Alt', color: '#fbbf24' },
+  { id: 'ralt', label: 'R-Alt', color: '#c084fc' },
+  { id: 'lshift', label: 'L-Shift', color: '#4ade80' },
+  { id: 'lctrl', label: 'L-Ctrl', color: '#f87171' },
+  { id: 'rctrl', label: 'R-Ctrl', color: '#fb923c' },
+];
+
+function extractModifier(rawCtrl: string): string {
+  if (!rawCtrl.includes('+')) return '';
+  return rawCtrl.split('+')[0].toLowerCase();
+}
+
+function getModifierMeta(mod: string): { id: string; label: string; color: string } {
+  return MODIFIER_OPTIONS.find((m) => m.id === mod) || { id: mod, label: mod.toUpperCase(), color: '#38bdf8' };
+}
+
 export const EditorDrawer: React.FC = () => {
   const {
     selectedKey,
@@ -67,6 +85,7 @@ export const EditorDrawer: React.FC = () => {
     clearControl,
     assignActionToControl,
     updateBindingActivation,
+    updateBindingModifier,
     addExplicitUnbind,
     convertBindingToUnbind,
     removeBindingFromControl,
@@ -84,7 +103,7 @@ export const EditorDrawer: React.FC = () => {
   const [actionQuery, setActionQuery] = useState('');
   const [catTab, setCatTab] = useState('All');
   const [onlyMissingEssentials, setOnlyMissingEssentials] = useState(false);
-  const [kbMod, setKbMod] = useState('');
+  const [addMod, setAddMod] = useState('');
   const [newActMode, setNewActMode] = useState<ActivationMode>('press');
   const [previewExpanded, setPreviewExpanded] = useState(() =>
     typeof window !== 'undefined' ? window.innerHeight >= 920 : true
@@ -140,16 +159,17 @@ export const EditorDrawer: React.FC = () => {
   if (!editorOpen || !parsedSel) return null;
 
   const { js, ctrl } = parsedSel;
+  const baseCtrl = ctrl.includes('+') ? ctrl.split('+').slice(-1)[0] : ctrl;
   const ctrlInfo = cluster?.controls.find(
-    (c) => c.ctrl === ctrl || resolveLearnedCtrl(learnedControls, tmpl?.id, c.ctrl) === ctrl
+    (c) => c.ctrl === baseCtrl || c.ctrl === ctrl || resolveLearnedCtrl(learnedControls, tmpl?.id, c.ctrl) === baseCtrl
   );
-  const defaultCtrl = ctrlInfo?.ctrl || ctrl;
+  const defaultCtrl = ctrlInfo?.ctrl || baseCtrl;
   const isAxisControl = Boolean(cluster?.isAxisGroup);
   const isUsbDevice = /^js\d+$/i.test(js);
   const isDeviceCustomized = Boolean(tmpl && customizedDevices[tmpl.id]);
   const templateLearnedCount = tmpl ? Object.keys(learnedControls[tmpl.id] || {}).length : 0;
   const isLearnedCtrl = Boolean(tmpl && learnedControls[tmpl.id]?.[defaultCtrl]);
-  const isSeenLive = Boolean(seenLiveKeys[`${js}_${ctrl}`]);
+  const isSeenLive = Boolean(seenLiveKeys[`${js}_${baseCtrl}`]);
   const showUnverified =
     isDeviceCustomized &&
     (ctrlInfo as (DeviceControl & { verified?: boolean }) | undefined)?.verified === false &&
@@ -159,9 +179,19 @@ export const EditorDrawer: React.FC = () => {
     Boolean(learningTarget) &&
     learningTarget?.js === js &&
     learningTarget?.defaultCtrl === defaultCtrl;
-  const ctrlBinds = bindings.filter((b) => !b.unbind && b.js === js && (b.ctrl === ctrl || b.rawCtrl === ctrl));
+  // Show ALL bindings on this physical base key/button across every modifier
+  const ctrlBinds = bindings.filter((b) => {
+    if (b.unbind || b.js !== js) return false;
+    const raw = b.rawCtrl || b.ctrl;
+    const bBase = raw.includes('+') ? raw.split('+').slice(-1)[0] : raw;
+    return bBase === baseCtrl;
+  });
   const deviceUnbinds = bindings.filter((b) => b.js === js && (b.unbind || b.ctrl === UNBIND_CTRL));
-  const ctrlConflicts = getConflictsForControl(allConflicts, js, ctrl);
+  const ctrlConflicts = allConflicts.filter((c) => {
+    if (c.js !== js) return false;
+    const cBase = c.ctrl.includes('+') ? c.ctrl.split('+').slice(-1)[0] : c.ctrl;
+    return cBase === baseCtrl;
+  });
 
   const imgSrc = tmpl?.imageKey ? `./assets/${tmpl.imageKey}.png` : null;
   const isL = tmpl?.side === 'left';
@@ -313,15 +343,25 @@ export const EditorDrawer: React.FC = () => {
             </div>
           )}
 
-          {/* Binding Conflict Alert Banner */}
+          {/* Calm, Non-Blocking Same-Mode Overlap Warning */}
           {ctrlConflicts.length > 0 && (
-            <div className="conflict-alert-box">
-              <div style={{ fontWeight: 800, fontSize: 12, color: '#fecaca' }}>
-                ⚠️ Binding Conflict Detected ({ctrlConflicts.length})
+            <div
+              style={{
+                background: 'rgba(245, 158, 11, 0.11)',
+                border: '1px solid rgba(245, 158, 11, 0.45)',
+                borderRadius: 9,
+                padding: '7px 10px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 3,
+              }}
+            >
+              <div style={{ fontWeight: 800, fontSize: 11.5, color: '#fde68a' }}>
+                ⚠️ Same-mode overlap ({ctrlConflicts.length}) — allowed, both actions will trigger unless you set Hold / 2× Tap or a modifier.
               </div>
               {ctrlConflicts.map((c) => (
-                <div key={c.id} style={{ fontSize: 11, color: '#fca5a5', lineHeight: 1.4 }}>
-                  • {c.reason} — Tip: change one action below to <b>Hold</b> or <b>2× Tap</b>, or unbind it.
+                <div key={c.id} style={{ fontSize: 10.5, color: '#fcd34d', lineHeight: 1.35 }}>
+                  • {c.reason}
                 </div>
               ))}
             </div>
@@ -430,7 +470,7 @@ export const EditorDrawer: React.FC = () => {
             </label>
           )}
 
-          {/* Currently Bound Actions + ActivationMode & Explicit SC Unbind */}
+          {/* Currently Bound Actions + In-Place Modifier, ActivationMode & Explicit SC Unbind */}
           <div>
             <div className="ctrl-group-title" style={{ marginBottom: 4 }}>
               Currently Bound ({ctrlBinds.length})
@@ -440,12 +480,16 @@ export const EditorDrawer: React.FC = () => {
                 Unbound — pick a priority-ranked action below.
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 220, overflowY: 'auto', paddingRight: 2 }}>
                 {ctrlBinds.map((b, i) => {
                   const curMode = normalizeActMode(b.activationMode, b.multiTap);
+                  const bRaw = b.rawCtrl || b.ctrl;
+                  const curMod = extractModifier(bRaw);
+                  const modMeta = getModifierMeta(curMod);
+                  const cleanTitle = b.name.replace(/^\[[^\]]+\]\+\s*/, '');
                   return (
                     <div
-                      key={`${b.actionMap}_${b.action}_${i}`}
+                      key={`${bRaw}_${b.actionMap}_${b.action}_${i}`}
                       style={{
                         display: 'flex',
                         flexDirection: 'column',
@@ -458,9 +502,15 @@ export const EditorDrawer: React.FC = () => {
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                         <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 700, fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <div style={{ fontWeight: 700, fontSize: 11.5, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                            <span
+                              className="hud-tooltip-mod"
+                              style={{ color: modMeta.color, borderColor: modMeta.color, marginTop: 0 }}
+                            >
+                              {modMeta.label}
+                            </span>
                             <span className={`dot cat-${b.category}`} />
-                            <span>{b.name}</span>
+                            <span>{cleanTitle}</span>
                             {b.isDefault && <span className="def-tag">SC DEFAULT</span>}
                           </div>
                           <div style={{ fontSize: 9.5, color: 'var(--muted)' }}>
@@ -470,7 +520,7 @@ export const EditorDrawer: React.FC = () => {
                         <button
                           className="btn btn-sm btn-danger"
                           style={{ padding: '2px 6px' }}
-                          onClick={() => removeBindingFromControl(js, b.rawCtrl || ctrl, b.actionMap, b.action)}
+                          onClick={() => removeBindingFromControl(js, bRaw, b.actionMap, b.action)}
                           title="Remove binding from profile"
                         >
                           ✕
@@ -478,7 +528,24 @@ export const EditorDrawer: React.FC = () => {
                       </div>
 
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                        <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                          {!isAxisControl && !baseCtrl.startsWith('ghub_') && (
+                            <select
+                              className="select"
+                              style={{ padding: '1px 5px', fontSize: 9.5, borderRadius: 5 }}
+                              value={curMod}
+                              onChange={(e) =>
+                                updateBindingModifier(js, bRaw, b.actionMap, b.action, e.target.value)
+                              }
+                              title="Change modifier combo for this binding"
+                            >
+                              {MODIFIER_OPTIONS.map((m) => (
+                                <option key={m.id || 'base'} value={m.id}>
+                                  {m.label}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                           <span style={{ fontSize: 9.5, color: 'var(--muted)' }}>Trigger:</span>
                           {ACTIVATION_OPTIONS.map((opt) => (
                             <button
@@ -486,7 +553,7 @@ export const EditorDrawer: React.FC = () => {
                               className={`chip ${curMode === opt.id ? 'active' : ''}`}
                               style={{ padding: '1px 6px', fontSize: 9.5 }}
                               onClick={() =>
-                                updateBindingActivation(js, b.rawCtrl || ctrl, b.actionMap, b.action, opt.id)
+                                updateBindingActivation(js, bRaw, b.actionMap, b.action, opt.id)
                               }
                             >
                               {opt.label}
@@ -496,7 +563,7 @@ export const EditorDrawer: React.FC = () => {
                         <button
                           className="btn btn-sm btn-ghost"
                           style={{ fontSize: 9.5, color: '#fca5a5', padding: '1px 5px' }}
-                          onClick={() => convertBindingToUnbind(js, b.rawCtrl || ctrl, b.actionMap, b.action)}
+                          onClick={() => convertBindingToUnbind(js, bRaw, b.actionMap, b.action)}
                           title={`Write explicit SC unbind (${js}_ ) to clear Star Citizen's built-in default`}
                         >
                           ⊘ Unbind in SC
@@ -598,17 +665,18 @@ export const EditorDrawer: React.FC = () => {
             </div>
           </div>
 
-          {js === 'kb1' && !ctrl.includes('+') && !ctrl.startsWith('ghub_') && (
+          {!isAxisControl && !baseCtrl.startsWith('ghub_') && (
             <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
               <span style={{ fontSize: 10, color: 'var(--muted)' }}>Modifier:</span>
-              {['', 'lalt', 'ralt', 'lshift', 'lctrl'].map((m) => (
+              {MODIFIER_OPTIONS.map((m) => (
                 <button
-                  key={m || 'none'}
-                  className={`chip ${kbMod === m ? 'active' : ''}`}
-                  style={{ padding: '1px 6px', fontSize: 10 }}
-                  onClick={() => setKbMod(m)}
+                  key={m.id || 'none'}
+                  className={`chip ${addMod === m.id ? 'active' : ''}`}
+                  style={{ padding: '1px 6px', fontSize: 10, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  onClick={() => setAddMod(m.id)}
                 >
-                  {m ? m.toUpperCase() : 'Base'}
+                  <span className="kb-mod-dot" style={{ background: m.color }} />
+                  {m.label}
                 </button>
               ))}
             </div>
@@ -664,9 +732,9 @@ export const EditorDrawer: React.FC = () => {
                       onClick={() =>
                         assignActionToControl(
                           js,
-                          ctrl,
+                          baseCtrl,
                           act,
-                          js === 'kb1' && !ctrl.includes('+') ? kbMod : '',
+                          !isAxisControl && !baseCtrl.startsWith('ghub_') ? addMod : '',
                           newActMode
                         )
                       }
@@ -708,9 +776,9 @@ export const EditorDrawer: React.FC = () => {
                         onClick={() =>
                           assignActionToControl(
                             js,
-                            ctrl,
+                            baseCtrl,
                             act,
-                            js === 'kb1' && !ctrl.includes('+') ? kbMod : '',
+                            !isAxisControl && !baseCtrl.startsWith('ghub_') ? addMod : '',
                             newActMode
                           )
                         }

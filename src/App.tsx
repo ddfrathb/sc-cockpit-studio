@@ -236,13 +236,23 @@ export const App: React.FC = () => {
       if (isEditableTarget(e.target)) return;
       const m = MOUSE_BTN_TO_SC[e.button];
       if (!m) return;
-      pressLiveKbmKey('mouse1', m.ctrl, m.label);
+      const el = e.target as HTMLElement | null;
+      const clickedInteractive = Boolean(
+        e.button === 0 && el?.closest('button, a, select, input, .node, .kb-key, .popover, .navbar, .editor-drawer, .modal-card')
+      );
+      pressLiveKbmKey('mouse1', m.ctrl, m.label, undefined, clickedInteractive);
     };
 
     const onMouseUp = (e: MouseEvent) => {
       const m = MOUSE_BTN_TO_SC[e.button];
       if (!m) return;
       releaseLiveKbmKey('mouse1', m.ctrl);
+    };
+
+    const onContextMenu = (e: MouseEvent) => {
+      if (isEditableTarget(e.target)) return;
+      // Suppress browser context menu while Live Input is active so Right-Click testing stays crisp
+      e.preventDefault();
     };
 
     const onWheel = (e: WheelEvent) => {
@@ -256,14 +266,16 @@ export const App: React.FC = () => {
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
+    window.addEventListener('mousedown', onMouseDown, { capture: true });
+    window.addEventListener('mouseup', onMouseUp, { capture: true });
+    window.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('wheel', onWheel, { passive: true });
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
+      window.removeEventListener('mousedown', onMouseDown, { capture: true });
+      window.removeEventListener('mouseup', onMouseUp, { capture: true });
+      window.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('wheel', onWheel);
     };
   }, [liveUsbEnabled, pressLiveKbmKey, releaseLiveKbmKey]);

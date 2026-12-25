@@ -470,6 +470,13 @@ export interface CockpitState {
     action: string,
     activationMode: ActivationMode
   ) => void;
+  updateBindingModifier: (
+    js: string,
+    currentRawCtrl: string,
+    actionMap: string,
+    action: string,
+    newModifier: string
+  ) => void;
   addExplicitUnbind: (js: string, action: CatalogAction) => void;
   convertBindingToUnbind: (js: string, ctrl: string, actionMap: string, action: string) => void;
   removeBindingFromControl: (js: string, ctrl: string, actionMap: string, action: string) => void;
@@ -516,7 +523,7 @@ export interface CockpitState {
   setLiveGamepadOverride: (gamepadIndex: number, jsSlot: string) => void;
   recalibrateLiveUsbAxes: () => void;
   refreshLiveUsbDevices: () => Promise<void>;
-  pressLiveKbmKey: (js: string, ctrl: string, rawLabel: string, autoReleaseMs?: number) => void;
+  pressLiveKbmKey: (js: string, ctrl: string, rawLabel: string, autoReleaseMs?: number, skipAutoSelect?: boolean) => void;
   releaseLiveKbmKey: (js: string, ctrl: string) => void;
 
   // Learn Buttons mode & Shareable Device Map actions
@@ -1293,7 +1300,8 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     cancelSwap: () => set({ swapSourceKey: null }),
 
     assignActionToControl: (js, ctrl, action, modifierPrefix = '', activationMode) => {
-      const rawCtrl = modifierPrefix ? `${modifierPrefix}+${ctrl}` : ctrl;
+      const baseCtrl = ctrl.includes('+') ? ctrl.split('+').slice(-1)[0] : ctrl;
+      const rawCtrl = modifierPrefix ? `${modifierPrefix}+${baseCtrl}` : baseCtrl;
       const modTag = modifierPrefix ? `[${modifierPrefix.toUpperCase()}]+ ` : '';
       const modeVal = activationMode && activationMode !== 'press' ? activationMode : undefined;
       const modeDesc = modeVal === 'hold' ? ' (Hold)' : modeVal === 'double_tap' ? ' (Double Tap)' : '';
@@ -1304,7 +1312,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
       );
       const next: Binding = {
         js,
-        ctrl: js === 'kb1' ? rawCtrl : ctrl,
+        ctrl: js === 'kb1' ? rawCtrl : baseCtrl,
         rawCtrl,
         actionMap: action.actionMap,
         action: action.action,
@@ -1335,6 +1343,8 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
 
     updateBindingActivation: (js, ctrl, actionMap, action, activationMode) => {
       const target = get().bindings.find(
+        (b) => b.js === js && (b.rawCtrl || b.ctrl) === ctrl && b.actionMap === actionMap && b.action === action
+      ) || get().bindings.find(
         (b) => b.js === js && (b.ctrl === ctrl || b.rawCtrl === ctrl) && b.actionMap === actionMap && b.action === action
       );
       if (!target) return;
@@ -1366,6 +1376,34 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
         }),
       }));
       get().showToast(`Set ${target.name} → ${labelMap[activationMode] || activationMode}`, 'success');
+    },
+
+    updateBindingModifier: (js, currentRawCtrl, actionMap, action, newModifier) => {
+      const target = get().bindings.find(
+        (b) => b.js === js && (b.rawCtrl || b.ctrl) === currentRawCtrl && b.actionMap === actionMap && b.action === action
+      );
+      if (!target) return;
+      const baseCtrl = currentRawCtrl.includes('+') ? currentRawCtrl.split('+').slice(-1)[0] : currentRawCtrl;
+      const cleanMod = newModifier.trim().toLowerCase();
+      const nextRawCtrl = cleanMod ? `${cleanMod}+${baseCtrl}` : baseCtrl;
+      if ((target.rawCtrl || target.ctrl) === nextRawCtrl) return;
+      const cleanName = target.name.replace(/^\[[^\]]+\]\+\s*/, '');
+      const nextName = cleanMod ? `[${cleanMod.toUpperCase()}]+ ${cleanName}` : cleanName;
+      pushHistory(`Changed modifier on "${cleanName}" (${js}_${currentRawCtrl} → ${js}_${nextRawCtrl})`, 'bind');
+      set((s) => ({
+        bindings: s.bindings.map((b) =>
+          b === target
+            ? {
+                ...b,
+                ctrl: js === 'kb1' ? nextRawCtrl : baseCtrl,
+                rawCtrl: nextRawCtrl,
+                name: nextName,
+                isDefault: false,
+              }
+            : b
+        ),
+      }));
+      get().showToast(`Updated "${cleanName}" → ${js}_${nextRawCtrl}`, 'success');
     },
 
     addExplicitUnbind: (js, action) => {
@@ -1435,13 +1473,20 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     },
 
     clearControl: (js, ctrl) => {
-      const count = get().bindings.filter((b) => b.js === js && (b.ctrl === ctrl || b.rawCtrl === ctrl)).length;
+      const baseCtrl = ctrl.includes('+') ? ctrl.split('+').slice(-1)[0] : ctrl;
+      const matchesBase = (b: Binding) => {
+        if (b.js !== js || b.unbind) return false;
+        const raw = b.rawCtrl || b.ctrl;
+        const bBase = raw.includes('+') ? raw.split('+').slice(-1)[0] : raw;
+        return bBase === baseCtrl;
+      };
+      const count = get().bindings.filter(matchesBase).length;
       if (count === 0) return;
-      pushHistory(`Cleared ${count} binding(s) on ${js}_${ctrl}`, 'clear');
+      pushHistory(`Cleared ${count} binding(s) on ${js}_${baseCtrl}`, 'clear');
       set((s) => ({
-        bindings: s.bindings.filter((b) => !(b.js === js && (b.ctrl === ctrl || b.rawCtrl === ctrl))),
+        bindings: s.bindings.filter((b) => !matchesBase(b)),
       }));
-      get().showToast(`Cleared ${count} binding(s) on ${js}_${ctrl}`, 'info');
+      get().showToast(`Cleared ${count} binding(s) on ${js}_${baseCtrl}`, 'info');
     },
 
     assignUnmappedToControl: (unmappedIndex, js, ctrl) => {
@@ -1892,7 +1937,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
       }
     },
 
-    pressLiveKbmKey: (js, ctrl, rawLabel, autoReleaseMs) => {
+    pressLiveKbmKey: (js, ctrl, rawLabel, autoReleaseMs, skipAutoSelect = false) => {
       const s = get();
       if (!s.liveUsbEnabled) return;
       const key = `${js}_${ctrl}`;
@@ -1924,7 +1969,7 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
       set((cur) => ({
         liveKbmActiveKeys: cur.liveKbmActiveKeys.includes(key) ? cur.liveKbmActiveKeys : [...cur.liveKbmActiveKeys, key],
         liveLastEvent: ev,
-        ...(cur.liveUsbAutoSelect ? { selectedKey: key } : {}),
+        ...(!skipAutoSelect && cur.liveUsbAutoSelect ? { selectedKey: key } : {}),
       }));
     },
 
