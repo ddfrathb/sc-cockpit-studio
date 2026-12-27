@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { DeviceTemplate, RigSlot } from '../../types/cockpit';
 import { useCockpitStore } from '../../store/useCockpitStore';
 import { buildTileGridStyle, getVisualOrderedSlots } from '../../core/layoutEngine';
@@ -22,6 +23,9 @@ export const DeviceCardFrame: React.FC<DeviceCardFrameProps> = ({
     layoutMode,
     cardLayouts,
     focusedJs,
+    draggingCardJs,
+    dragOverCardJs,
+    setCardDragState,
     toggleFocusJs,
     swapCardsVisually,
     setCardLayoutOption,
@@ -29,7 +33,7 @@ export const DeviceCardFrame: React.FC<DeviceCardFrameProps> = ({
   } = useCockpitStore();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dragOverFrom, setDragOverFrom] = useState<string | null>(null);
+  const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
 
   const ordered = getVisualOrderedSlots(rigSlots, devices, layoutMode, cardLayouts);
   const idx = ordered.findIndex((s) => s.js === slot.js);
@@ -39,50 +43,95 @@ export const DeviceCardFrame: React.FC<DeviceCardFrameProps> = ({
   const cl = cardLayouts[slot.js] || { colSpan: 4 };
   const tileStyle = buildTileGridStyle(slot.js, layoutMode, cardLayouts, focusedJs, rigSlots, devices);
 
-  const dragSourceName = dragOverFrom
-    ? devices[rigSlots.find((s) => s.js === dragOverFrom)?.templateId || '']?.shortName || dragOverFrom
+  const isDraggingSelf = draggingCardJs === slot.js;
+  const isDragTarget = Boolean(draggingCardJs && draggingCardJs !== slot.js && dragOverCardJs === slot.js);
+
+  const dragSourceName = draggingCardJs
+    ? devices[rigSlots.find((s) => s.js === draggingCardJs)?.templateId || '']?.shortName || draggingCardJs
     : '';
+
+  const handleHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || isFocused) return;
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('button, select, input, a')) return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let active = false;
+
+    const onMove = (ev: PointerEvent) => {
+      if (!active) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+        active = true;
+        document.body.classList.add('card-dragging');
+        setCardDragState(slot.js, null);
+      }
+
+      setGhostPos({ x: ev.clientX, y: ev.clientY });
+
+      const els = document.elementsFromPoint(ev.clientX, ev.clientY);
+      const hitTile = els.find(
+        (el): el is HTMLElement => el instanceof HTMLElement && Boolean(el.dataset.slotJs)
+      );
+      const hitJs = hitTile?.dataset.slotJs;
+      const nextOver = hitJs && hitJs !== slot.js ? hitJs : null;
+      setCardDragState(slot.js, nextOver);
+    };
+
+    const finish = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      document.body.classList.remove('card-dragging');
+
+      if (active) {
+        const overJs = useCockpitStore.getState().dragOverCardJs;
+        setGhostPos(null);
+        setCardDragState(null, null);
+        if (ev.type === 'pointerup' && overJs && overJs !== slot.js) {
+          swapCardsVisually(slot.js, overJs);
+        }
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+  };
 
   return (
     <div
-      className={`device-tile ${dragOverFrom ? 'drag-over' : ''}`}
+      className={`device-tile ${isDragTarget ? 'drag-over' : ''} ${isDraggingSelf ? 'is-dragging' : ''}`}
+      data-slot-js={slot.js}
       style={tileStyle}
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.setData('text/sc-slot-js', slot.js);
-        e.dataTransfer.effectAllowed = 'move';
-      }}
-      onDragOver={(e) => {
-        const src = e.dataTransfer.types.includes('text/sc-slot-js');
-        if (src) {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'move';
-          setDragOverFrom('card');
-        }
-      }}
-      onDragLeave={() => setDragOverFrom(null)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDragOverFrom(null);
-        const srcJs = e.dataTransfer.getData('text/sc-slot-js');
-        if (srcJs && srcJs !== slot.js) {
-          swapCardsVisually(srcJs, slot.js);
-        }
-      }}
     >
-      {dragOverFrom && (
+      {isDragTarget && (
         <div className="drop-swap-overlay">
           <div className="drop-swap-pill">
             ⇄ Drop to Swap with {dragSourceName || tmpl.shortName}
           </div>
         </div>
       )}
+
+      {isDraggingSelf && ghostPos && typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="drag-ghost-pill"
+            style={{ left: ghostPos.x + 14, top: ghostPos.y + 14 }}
+          >
+            ⋮⋮ Moving {tmpl.shortName}
+          </div>,
+          document.body
+        )}
+
       <section className="device-card">
         <div className="device-header">
-          <div className="device-title">
-            <span className="drag-handle" title="Drag onto another card to swap positions">
-              ⋮⋮
-            </span>
+          <div
+            className="device-title drag-title-zone"
+            onPointerDown={handleHeaderPointerDown}
+            title="Click and drag onto another controller card to swap positions"
+          >
+            <span className="drag-handle">⋮⋮</span>
             <span className="js-badge">{slot.js}</span>
             <span className="brand-tag">{tmpl.brand}</span>
             <h2 title={tmpl.name}>{tmpl.name}</h2>

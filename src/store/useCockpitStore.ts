@@ -406,6 +406,8 @@ export interface CockpitState {
   cardLayouts: Record<string, CardLayout>;
   savedLayouts: SavedLayoutPreset[];
   focusedJs: string | null;
+  draggingCardJs: string | null;
+  dragOverCardJs: string | null;
 
   // Selection, Filters & UI Chrome
   selectedKey: string | null;
@@ -508,6 +510,7 @@ export interface CockpitState {
   saveNamedLayout: (name: string) => void;
   applySavedLayout: (id: string) => void;
   toggleFocusJs: (js: string) => void;
+  setCardDragState: (draggingJs: string | null, overJs: string | null) => void;
 
   undo: () => void;
   redo: () => void;
@@ -703,6 +706,8 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
     cardLayouts: initialCardLayouts,
     savedLayouts: initialSavedLayouts,
     focusedJs: null,
+    draggingCardJs: null,
+    dragOverCardJs: null,
 
     selectedKey: null,
     swapSourceKey: null,
@@ -1725,6 +1730,12 @@ export const useCockpitStore = create<CockpitState>((set, get) => {
 
     toggleFocusJs: (js) => {
       set((s) => ({ focusedJs: s.focusedJs === js ? null : js }));
+    },
+
+    setCardDragState: (draggingCardJs, dragOverCardJs) => {
+      const s = get();
+      if (s.draggingCardJs === draggingCardJs && s.dragOverCardJs === dragOverCardJs) return;
+      set({ draggingCardJs, dragOverCardJs });
     },
 
     undo: () => {
